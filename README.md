@@ -2,9 +2,9 @@
 
 Sheet music on the iPad that turns its own pages by listening to you play.
 
-**Try it:** https://godisgood-code.github.io/ScoreAtlas/ (open it in Safari on an iPad)
+**Try it:** https://godisgood-code.github.io/ScoreAtlas/ (open it in Safari on an iPad). Website: https://atlas619.com (coming soon).
 
-## What works now (version 0.5.4.2)
+## What works now (version 0.6)
 
 - Open a PDF (scans work) and read it one page at a time. The app reopens your last PDF next time.
 - Turn pages with a Bluetooth page-turn pedal, by tapping (right side forward, left side back), or by swiping.
@@ -12,7 +12,10 @@ Sheet music on the iPad that turns its own pages by listening to you play.
   you turned. Teach more sections whenever you like; they add up, and re-teaching a section replaces it.
 - **Follow:** play it again and the app turns the pages for you. Start anywhere: it finds where you are and keeps
   up when you stop, repeat a few bars, go back or skip ahead.
-- **Sheet music:** add the piece's MusicXML file (for example from Audiveris, which reads scanned PDFs) and the app
+- **Read the music for me:** add a PDF and ScoreAtlas's reader (Audiveris on the ScoreAtlas server, `server/`) turns it
+  into sheet music in a minute or two, so the app can follow without teaching. The PDF is deleted from the server once
+  read.
+- **Sheet music:** or add the piece's MusicXML file (for example from Audiveris, which reads scanned PDFs) and the app
   follows the piece without teaching, repeats and D.C./D.S. included, highlighting the measure you're playing.
   Sheet music from elsewhere (MuseScore, say) works with your own PDF: type the first bar of each page. For a piece
   with orchestra or other players, tick only the part you play.
