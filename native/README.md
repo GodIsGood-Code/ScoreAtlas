@@ -27,8 +27,7 @@ uncommitted.)
    time, Xcode downloads Capacitor (a minute; you'll see "Fetching" at the top).
 5. Connect the iPad with its cable. Trust the computer on the iPad if it asks.
 6. In Xcode, click **App** in the left list (blue icon) → **Signing & Capabilities** → **Team**: pick your name. If it
-   says the bundle identifier is taken, change `io.github.godisgoodcode.scoreatlas` to something of your own, such as
-   `com.yourname.scoreatlas`.
+   says the bundle identifier is taken, tell Claude (the app's ID is `com.atlas619.scoreatlas`, after the website).
 7. At the top of the Xcode window, choose your iPad as the device (next to "App"), then press the **▶ Run** button.
    ScoreAtlas appears on the iPad. The first time, the iPad may say the developer isn't trusted: **Settings → General
    → VPN & Device Management → your Apple ID → Trust**.
@@ -64,3 +63,17 @@ What's set up: iPad only, all orientations, iOS 15 or later; `Info.plist` has th
 MusicXML (.mxl, .musicxml) and `.scoreatlas` files (copied in, not edited in place), and declares no non-exempt
 encryption (no export compliance question). The fonts are built into the web app (`vendor/fonts/`), so the app makes
 no network requests at all.
+
+## After the app ID changed (version 0.6)
+
+The app's ID became `com.atlas619.scoreatlas`. The project file (`project.pbxproj`) changed with it, so GitHub Desktop
+may say your copy has changes in that file (your Team) that conflict. If it does:
+
+1. In GitHub Desktop, right-click `native/ios/App/App.xcodeproj/project.pbxproj` in the Changes list → **Discard
+   Changes…** → **Discard Changes**.
+2. Click **Pull origin**.
+3. Open the project in Xcode again: **App → Signing & Capabilities → Team**: pick your name again. Run.
+
+The iPad then gets ScoreAtlas as a new app (a new ID), next to the old one. Delete the old one (its library doesn't
+carry over; use Settings → Backup in the old app first if you want to keep what's in it, then open the backup file in
+the new app).

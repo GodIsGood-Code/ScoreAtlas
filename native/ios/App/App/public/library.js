@@ -9,9 +9,10 @@ const ago = (t) => {
 };
 
 export class LibraryUI {
-  // panel: the <aside>; onOpen(key); onAdd(): pick new files; onPlay(setlist, index); onShare(setlist): send it with its music
-  constructor(panel, { onOpen, onAdd, onPlay, onShare }) {
-    Object.assign(this, { panel, onOpen, onAdd, onPlay, onShare });
+  // panel: the <aside>; onOpen(key); onAdd(): pick new files; onPlay(setlist, index); onShare(setlist): send it with its
+  // music; reading(key): { text, failed } while the reader is reading that piece's music, else null
+  constructor(panel, { onOpen, onAdd, onPlay, onShare, reading }) {
+    Object.assign(this, { panel, onOpen, onAdd, onPlay, onShare, reading });
     this.tab = "pieces";
     this.editing = null; // the setlist being edited
     this.pieces = [];
@@ -96,6 +97,8 @@ export class LibraryUI {
       if (p.thumb) { const img = this.el("img"); img.src = p.thumb; img.alt = ""; thumb.append(img); }
       const info = this.el("div", "lib-info");
       info.append(this.el("b", "lib-name", p.name), this.el("span", "lib-meta", `${p.pages} page${p.pages === 1 ? "" : "s"} · opened ${ago(p.opened || p.added)}`));
+      const r = this.reading && this.reading(p.key);
+      if (r) info.append(this.el("span", `lib-reading${r.failed ? " failed" : ""}`, r.text));
       const actions = this.el("div", "lib-actions");
       actions.append(
         this.button("Rename", "", async () => {

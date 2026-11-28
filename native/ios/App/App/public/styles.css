@@ -606,3 +606,21 @@ a.btn { text-decoration: none; }
 .lib-open:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 .lib-open .lib-thumb { grid-row: auto; }
 .lib-piece .lib-actions { padding-left: 72px; }
+
+/* Read the music for me: the permission card, and the reading's progress (Piece panel and library) */
+.tour[hidden] { display: none; }
+.read-ask { text-align: left; justify-items: stretch; }
+.read-ask h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.15; }
+.read-ask p { margin: 0; font-size: 16px; line-height: 1.5; }
+.read-ask .note { font-size: 14px; }
+.read-ask .actions { justify-content: flex-end; }
+.check { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.check input { width: 20px; height: 20px; accent-color: var(--brass); }
+.reading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--brass-wash); }
+.reading p { flex: 1 1 160px; font-size: 14px; font-weight: 700; color: var(--brass-strong); }
+.reading-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brass); animation: listen 1.4s ease-in-out infinite; }
+.reading.failed { background: var(--surface-2, rgba(198, 40, 40, .08)); }
+.reading.failed p { color: var(--ink); font-weight: 400; }
+.reading.failed .reading-dot { display: none; }
+.lib-reading { display: block; font-size: 13px; font-weight: 700; color: var(--brass-strong); }
+.lib-reading.failed { color: var(--muted); font-weight: 400; }

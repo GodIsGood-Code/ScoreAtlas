@@ -13,6 +13,7 @@ import { LibraryUI } from "./library.js";
 import { Metronome, TempoLadder, tempoName } from "./metronome.js";
 import { PageEditor, remapMarks } from "./pages.js";
 import { pairFiles } from "./importer.js";
+import { Reader, readingText } from "./reader.js";
 import { troubleSpots, troubleText } from "./engine/trouble.js";
 import { synthesize } from "./engine/synth.js";
 import { renderJournal } from "./journal.js";
@@ -24,6 +25,19 @@ import { findMeasures, findMeasuresByCount, systemCounts } from "./engine/layout
 import { MeasureMarker } from "./engine/marker.js";
 import { PracticeLog, busiestPassages } from "./engine/practice.js";
 import { Recorder } from "./engine/recorder.js";
+
+// the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
+const reader = new Reader({
+  onChange: () => { updateReading(); if (library.isOpen) library.render(); },
+  onReady: async (job, files) => {
+    // a PDF with several movements comes back as one file per movement: the first is added, the rest kept for later
+    const first = files[0];
+    await saveLesson(`${job.key}|read`, { name: first.name, bytes: first.bytes, more: files.length - 1 });
+    if (state.key === job.key) await applyRead(job.key);
+    else toast(`The sheet music for “${job.name}” is ready. Open it to follow.`, 4000);
+    if (library.isOpen) library.refresh();
+  },
+});
 
 const PDFJS = new URL("./vendor/pdfjs/", import.meta.url).href;
 // Right after an update, the browser may hand over a mix of new and old files (it may reuse a file for a few
@@ -150,6 +164,7 @@ async function openPdf(data, name) {
     state.lesson = lesson || null;
     updateLessonInfo();
     updateButtons();
+    applyRead(key); // sheet music the reader brought back while this piece was closed
   }
   return true;
 }
@@ -708,6 +723,7 @@ function updateLessonInfo() {
   if (!state.pdf) el.textContent = "";
   else el.textContent = parts.length ? parts.join(" ") : "This piece has no sheet music and hasn't been taught yet.";
   showScoreOptions(fromScore);
+  updateReading();
 }
 
 // Sheet music options: which parts the pianist plays, and the first bar of each page of their own edition
@@ -1618,7 +1634,8 @@ $("teachDone").addEventListener("click", () => { if (mode === "teach") finishTea
 followBtn.addEventListener("click", () => {
   if (!state.lesson && mode === "idle") {
     setCard(true);
-    toast("To follow this piece, add its sheet music or teach it (under Piece)", 3200);
+    const r = reader.of(state.key);
+    toast(r && r.state !== "failed" ? "The music is still being read; Follow is ready when it's done." : "To follow this piece, tap Read the music for me (or teach it)", 3200);
     return;
   }
   if (hear) stopHear();
@@ -1629,6 +1646,7 @@ followBtn.addEventListener("click", () => {
 
 /* ---------- Library and setlists ---------- */
 const library = new LibraryUI($("library"), {
+  reading: (key) => { const r = reader.of(key); return r ? { text: readingText(r), failed: r.state === "failed" } : null; },
   onOpen: (key) => { setlist = null; showSetlistChip(); openFromLibrary(key); },
   onAdd: () => fileInput.click(),
   onShare: async (sl) => {
@@ -2394,6 +2412,7 @@ async function addFiles(files) {
   const plan = pairFiles(files, metas.map((m) => m.name));
   const read = async (f) => new Uint8Array(await f.arrayBuffer());
   let added = 0, scores = 0;
+  const unread = []; // pieces added without sheet music: offer to read them
   try {
     for (const b of plan.bundles) {
       const res = await restoreBackup(await read(b));
@@ -2412,6 +2431,7 @@ async function addFiles(files) {
       await rememberPiece(pdf.name, copy);
       added++;
       if (score) { await addScore(await read(score), score.name); scores++; }
+      else unread.push({ key: state.key, name: pdf.name.replace(/\.pdf$/i, ""), bytes: copy });
     }
     // sheet music that matched no PDF: for the piece that is open
     if (plan.loose.length && state.pdf) {
@@ -2423,6 +2443,9 @@ async function addFiles(files) {
   }
   if (added + scores > 1) toast(`Added ${plural(added, "piece")}${scores ? ` (${scores} with sheet music)` : ""}`, 3200);
   if (plan.other.length) toast(`Skipped ${plan.other.map((f) => f.name).join(", ")}: not a PDF, MusicXML or ScoreAtlas file`, 3500);
+  // sheet music added by hand for the open piece afterwards wins; only offer for those still without
+  const still = unread.filter((u) => !(u.key === state.key && scoreSectionOf()));
+  if (still.length) offerReading(still);
 }
 
 // The App Store app: a file opened with ScoreAtlas from Files, AirDrop or Mail (the app hands over where it is)
@@ -2438,6 +2461,70 @@ window.scoreAtlasOpen = async (url, name) => {
   }
 };
 if (NATIVE) native({ ready: true });
+
+/* ---------- Read the music for me (the reading server, reader.js) ---------- */
+async function applyRead(key) {
+  if (mode !== "idle" || state.key !== key) return;
+  const r = await loadLesson(`${key}|read`);
+  if (!r || state.key !== key || mode !== "idle") return;
+  await forgetLesson(`${key}|read`);
+  await addScore(r.bytes, r.name, { quiet: true });
+  if (state.key !== key) return;
+  if (scoreSectionOf()) toast(`The music is read: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
+  else toast("The reader sent back sheet music the app couldn't use. Try Teach instead.", 5000);
+}
+function updateReading() {
+  const r = state.key ? reader.of(state.key) : null;
+  const box = $("readStatus");
+  box.hidden = !r;
+  box.classList.toggle("failed", !!(r && r.state === "failed"));
+  $("readText").textContent = readingText(r);
+  $("readRetry").hidden = !(r && r.state === "failed");
+  $("readCancel").textContent = r && r.state === "failed" ? "Dismiss" : "Cancel";
+  $("readBtn").hidden = !state.pdf || !!r || !!scoreSectionOf();
+}
+// pieces: [{ key, name, bytes }]
+async function startReading(pieces) {
+  for (const p of pieces) {
+    try { await reader.start(p.key, p.name, p.bytes); }
+    catch (err) { toast(err.message || String(err), 4500); return; }
+  }
+  toast(pieces.length > 1 ? `Reading ${pieces.length} pieces. Keep playing; each is ready in a minute or two.` : "Reading the music. Keep playing; it's ready in a minute or two.", 3500);
+}
+function offerReading(pieces) {
+  let always = false, testing = false;
+  try { always = localStorage.getItem("pt-read-always") === "1"; testing = navigator.webdriver && localStorage.getItem("pt-test-read") !== "1"; } catch {}
+  if (testing) return; // automated tests (like the welcome tour): only the reading tests want the card
+  if (always) return startReading(pieces);
+  const ask = $("readAsk");
+  $("readAskTitle").textContent = pieces.length > 1 ? `Read the music in ${pieces.length} pieces?` : `Read the music in “${pieces[0].name}”?`;
+  $("readAskText").textContent = `ScoreAtlas can read the notes from ${pieces.length > 1 ? "these PDFs" : "this PDF"} so it can follow you and turn the pages, without teaching. It takes a minute or two${pieces.length > 1 ? " each" : ""}; you can keep playing meanwhile.`;
+  $("readAlways").checked = false;
+  ask.hidden = false;
+  $("readYes").focus();
+  const done = (yes) => {
+    ask.hidden = true;
+    $("readYes").onclick = $("readNo").onclick = null;
+    if (yes && $("readAlways").checked) { try { localStorage.setItem("pt-read-always", "1"); } catch {} }
+    if (yes) startReading(pieces);
+  };
+  $("readYes").onclick = () => done(true);
+  $("readNo").onclick = () => done(false);
+}
+$("readBtn").addEventListener("click", async () => {
+  if (!state.key) return;
+  const piece = await loadPiece(state.key);
+  if (!piece) { toast("Open the piece from the Library first.", 3000); return; }
+  offerReading([{ key: state.key, name: (await loadMeta(state.key) || {}).name || state.name.replace(/\.pdf$/i, ""), bytes: piece.bytes }]);
+});
+$("readCancel").addEventListener("click", () => { if (state.key) reader.forget(state.key); });
+$("readRetry").addEventListener("click", async () => {
+  const key = state.key, piece = key && (await loadPiece(key));
+  if (!piece) return;
+  const name = (reader.of(key) || {}).name || state.name;
+  reader.forget(key);
+  startReading([{ key, name, bytes: piece.bytes }]);
+});
 
 /* ---------- Practice journal ---------- */
 async function showJournal() {
@@ -2838,7 +2925,8 @@ function closePanels(except) {
 }
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (!$("noteInput").hidden) closeNoteInput();
+  if (!$("readAsk").hidden) $("readNo").click();
+  else if (!$("noteInput").hidden) closeNoteInput();
   else if (!practiceMenu.hidden) practiceMenu.hidden = true;
   else if (!viewMenu.hidden) viewMenu.hidden = true;
   else if (pageEditor.isOpen) pageEditor.close();

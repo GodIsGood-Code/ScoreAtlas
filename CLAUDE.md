@@ -17,10 +17,41 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · **0.5.4.2** (current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · **0.6** (reading music on the server; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **0.6 (in progress until the owner's server is up):** the owner and their dad decided the biggest UI problem was having
+  to find a MusicXML file for every piece; solution: run Audiveris on a rented server, with a website, **atlas619.com**
+  (owner rents the server: Hetzner suggested, Ubuntu 24.04, 4 vCPU / 8 GB; owner buys the domain; app ID now
+  `com.atlas619.scoreatlas`; all before the App Store launch). **Server** (`server/`, owner steps in
+  `server/README.md`): `reader.mjs` (Node, no dependencies; API and limits in the README; files deleted once read /
+  fetched / after `KEEP_MIN`), `Dockerfile` (Audiveris 5.9.0 built from its tag with jai-core commented out, Java 25,
+  Tesseract eng+ita data from raw.githubusercontent.com (github.com/…/raw/ is refused through this container's proxy),
+  node copied from node:22-bookworm-slim, non-root user), `Caddyfile` (atlas619.com serves `site/`, www redirects,
+  api. proxies the reader, certificates automatic), `compose.yaml` (no capabilities, no-new-privileges, 7 GB limit),
+  `setup.sh` (curl | bash on a fresh Ubuntu: Docker, ufw 22/80/443, 4 GB swap, unattended upgrades, clone to
+  /opt/scoreatlas, `.env` DOMAIN, cron every 15 min → `update.sh`: hard reset to origin/main, rebuild only when
+  `server/` changed; so pushing to main deploys). Measured: 4 clean pages 43 s, a 3-page phone scan 47 s; the
+  Warm-ups sample came back as 55 of its 64 bars (Audiveris's accuracy). **App** (`reader.js`: `Reader` keeps jobs in
+  localStorage `pt-reading`, polls every 3 s (15 s when offline), fetches the files, DELETEs the job, `onReady`; the
+  server URL is `READER_URL`, overridable by localStorage `pt-reader-url`; a random `pt-device` id for the daily
+  limit): `addFiles` offers to read PDFs that came without sheet music (`offerReading`: the `#readAsk` card, "Always
+  read" → `pt-read-always`; skipped under `navigator.webdriver` unless `pt-test-read`), Piece panel `#readBtn` "Read
+  the music for me" and `#readStatus` (progress, Try again, Cancel/Dismiss), library cards show `.lib-reading`
+  (`LibraryUI` option `reading(key)`); the result is kept as `<key>|read` and added by `applyRead` when that piece is
+  open and idle (now, or when it's next opened: `openPdf` calls it); several movements → the first is added (toast).
+  `reader` is created at the top of app.js (screens can update before the rest of the module runs). **Website**
+  (`site/`: index, privacy, support, terms, open-source (the Audiveris AGPL notice and source links), 404; `site.css`,
+  fonts, screenshots resized; the document pages and the app's own privacy.html/support.html are written by
+  `tools/make_site_pages.py`). Help, tour, store texts (privacy label: User Content, not linked, App Functionality;
+  reviewer notes), checklists updated; the Mac helper is no longer mentioned. Version 0.6, iPad build 4. **Testing
+  Docker here**: start `dockerd` by hand; Docker Hub rate-limits this container, so pull from
+  `mirror.gcr.io/library/…` and retag; builds can't reach the internet directly: build a scratch copy of the Dockerfile
+  with `--network host`, proxy build args, the proxy CA (`/root/.ccr/ca-bundle.crt`) and the host Java truststore
+  (`/etc/ssl/certs/java/cacerts`) via JAVA_TOOL_OPTIONS, and apt pointed at https://mirrors.edge.kernel.org. Still to
+  do when the server is live: check https://atlas619.com and api health from here, switch the app's absolute links
+  (privacy, support, the Settings licenses link) from godisgood-code.github.io to atlas619.com.
 - **0.5.4.2:** the owner's launch polish list (free for the foreseeable future; no competitor comparison wanted).
   Top-bar version tag and "What's new" removed; a **Beta** pill on Check my notes (`.beta`); **open-source licenses**
   in Settings → About (`details.licenses`; Capacitor line `app-only`). **Accessibility**: `tests/a11y.cjs` (axe-core
@@ -417,7 +448,8 @@ Steps are numbered across phases, in order. Work through them in that order unle
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
   `sw.js`: offline (cache `page-turner-v2`). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
-- `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16).
+- `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
+- `reader.js`: Read the music for me (see 0.6). `server/`: the reading server. `site/`: the website atlas619.com.
 - `native/`: the iPad app (Capacitor 8; see Test 17 and `native/README.md`). Rebuild it (`cd native && npm install &&
   npm run build`) and commit `native/ios/App/App/public/` whenever the web app changes before an App Store upload.
 - `vendor/fonts/`: the app's typefaces (Atkinson Hyperlegible 400/700, Fraunces 600, IBM Plex Mono 500). OFL.
@@ -455,6 +487,12 @@ Steps are numbered across phases, in order. Work through them in that order unle
     session with the fake microphone, rename, play after a reload with the highlight, share as WAV, delete).
   - `AXE=…/axe.min.js NODE_PATH="$(npm root -g)" node tests/a11y.cjs`: accessibility (WCAG 2.1 AA) on the main screens.
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
+  - `node tests/reader-server.mjs`: the reading server with a stand-in Audiveris (`tests/fake-audiveris.sh`): CORS,
+    reading with progress, the file, deletion, not a PDF, page limit, failure, queue, daily limit (`REAL=1
+    AUDIVERIS=… TESSDATA_PREFIX=…` for the real one).
+  - `NODE_PATH="$(npm root -g)" node tests/reader-app.cjs`: Read the music for me in the browser (card, progress in the
+    Piece panel and library, sheet music added, carries on after a reload, Always read, failure, Dismiss);
+    `READER=http://localhost:8792` runs it against the real Docker image instead.
   - `NODE_PATH="$(npm root -g)" node tests/native-sim.cjs`: `native/www` served with stand-ins for Capacitor and the
     message handler: opens, says ready and keep awake, fonts built in, a handed-over file opens, web-only help hidden,
     no missing files, no requests outside the app.

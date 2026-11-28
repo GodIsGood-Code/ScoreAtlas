@@ -1,0 +1,42 @@
+# docker compose up -d --build   (setup.sh and update.sh do this)
+services:
+  reader:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WORKERS: ${WORKERS:-2}
+    volumes:
+      - jobs:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 7g
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../site:/srv/site:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - reader
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+volumes:
+  jobs:
+  caddy_data:
+  caddy_config:

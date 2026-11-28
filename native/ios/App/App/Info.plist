@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5.4</string>
+	<string>0.6</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -93,7 +93,7 @@
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>io.github.godisgoodcode.scoreatlas.bundle</string>
+				<string>com.atlas619.scoreatlas.bundle</string>
 			</array>
 		</dict>
 	</array>
@@ -146,7 +146,7 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>io.github.godisgoodcode.scoreatlas.bundle</string>
+			<string>com.atlas619.scoreatlas.bundle</string>
 			<key>UTTypeDescription</key>
 			<string>ScoreAtlas setlist or backup</string>
 			<key>UTTypeConformsTo</key>

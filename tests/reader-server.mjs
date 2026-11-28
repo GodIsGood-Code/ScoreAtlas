@@ -1,0 +1,85 @@
+// The reading service (server/reader.mjs) with a stand-in Audiveris (or the real one: AUDIVERIS=path and REAL=1).
+//   node tests/reader-server.mjs
+//   REAL=1 AUDIVERIS=/opt/omr/audiveris/app/build/install/app/bin/Audiveris TESSDATA_PREFIX=... node tests/reader-server.mjs
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REAL = process.env.REAL === "1";
+Object.assign(process.env, {
+  PORT: "8791", DATA: fs.mkdtempSync(path.join(os.tmpdir(), "reader-")), WORKERS: "1", DAILY_JOBS: "4", IP_FACTOR: "3", MAX_PAGES: "10", KEEP_MIN: "60", TRUST_PROXY: "0",
+});
+if (!REAL) process.env.AUDIVERIS = path.join(HERE, "fake-audiveris.sh");
+const { start, CONFIG } = await import("../server/reader.mjs");
+const server = await start();
+const B = `http://localhost:${CONFIG.port}`;
+const results = [];
+const check = (name, ok, extra = "") => results.push(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  (" + extra + ")" : ""}`);
+const pdf = fs.readFileSync(path.join(HERE, REAL ? "../samples/warm-ups.pdf" : "fixtures/aba_dc.pdf"));
+const send = (body, name = "Song.pdf", headers = {}) => fetch(`${B}/v1/read?name=${encodeURIComponent(name)}`, { method: "POST", body, headers: { "Content-Type": "application/pdf", "X-ScoreAtlas-Device": "dev-1", Origin: "capacitor://localhost", ...headers } });
+const until = async (id, ms) => {
+  const t = Date.now(), seen = new Set();
+  for (;;) {
+    const j = await (await fetch(`${B}/v1/jobs/${id}`)).json();
+    seen.add(`${j.state}:${j.page}`);
+    if (j.state === "done" || j.state === "failed" || Date.now() - t > ms) return { ...j, seen: [...seen] };
+    await new Promise((r) => setTimeout(r, 200));
+  }
+};
+
+const h = await (await fetch(`${B}/v1/health`)).json();
+check("health", h.ok === true);
+const pre = await fetch(`${B}/v1/read`, { method: "OPTIONS", headers: { Origin: "capacitor://localhost", "Access-Control-Request-Method": "POST" } });
+check("the iPad app may call it (CORS)", pre.status === 204 && pre.headers.get("access-control-allow-origin") === "capacitor://localhost");
+const other = await fetch(`${B}/v1/health`, { headers: { Origin: "https://evil.example" } });
+check("other websites may not", !other.headers.get("access-control-allow-origin"));
+
+const t0 = Date.now();
+let r = await send(pdf, "Song in A A B A form (1).pdf");
+let j = await r.json();
+check("a PDF is taken", r.status === 202 && j.id && j.pages >= 1, `${r.status} ${JSON.stringify(j)}`);
+const done = await until(j.id, REAL ? 300000 : 20000);
+check("it is read into sheet music", done.state === "done" && done.files.length >= 1, `${done.state} ${JSON.stringify(done.files)} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+check("progress shows the page being read", done.seen.some((s) => /^reading:[1-9]/.test(s)), done.seen.join(" "));
+const f = await fetch(`${B}/v1/jobs/${j.id}/files/${encodeURIComponent(done.files[0])}`);
+const bytes = Buffer.from(await f.arrayBuffer());
+check("the file comes back (a zipped MusicXML)", f.status === 200 && bytes[0] === 0x50 && bytes[1] === 0x4b, `${done.files[0]}, ${bytes.length} bytes`);
+const dir = path.join(process.env.DATA, "jobs", j.id);
+check("the uploaded PDF is gone once read", !fs.existsSync(path.join(dir, "in.pdf")));
+await fetch(`${B}/v1/jobs/${j.id}`, { method: "DELETE" });
+check("deleting removes everything", !fs.existsSync(dir) && (await fetch(`${B}/v1/jobs/${j.id}`)).status === 404);
+
+if (!REAL) {
+  r = await send(Buffer.from("hello, not a pdf"));
+  check("a file that isn't a PDF is refused", r.status === 415, String(r.status));
+  // a PDF with too many pages
+  const big = Buffer.from("%PDF-1.4\n" + Array.from({ length: 12 }, () => "<< /Type /Page >>").join("\n") + "\n%%EOF");
+  r = await send(big);
+  check("over the page limit is refused", r.status === 413 && /12 pages/.test((await r.json()).error));
+  // a reading that fails
+  process.env.FAKE_FAIL = "1";
+  r = await send(pdf);
+  j = await r.json();
+  const bad = await until(j.id, 20000);
+  check("a failed reading says so", bad.state === "failed" && /couldn't read/.test(bad.error), bad.error);
+  delete process.env.FAKE_FAIL;
+  // queue: one at a time
+  process.env.FAKE_SLOW = "1";
+  const a = await (await send(pdf, "A.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
+  const b = await (await send(pdf, "B.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
+  check("a second piece waits its turn", b.position === 1 || b.state === "queued", JSON.stringify(b));
+  // the daily limit (4 per device)
+  r = await send(pdf, "C.pdf", { "X-ScoreAtlas-Device": "dev-2" });
+  const r2 = await send(pdf, "D.pdf", { "X-ScoreAtlas-Device": "dev-2" });
+  const r3 = await send(pdf, "E.pdf", { "X-ScoreAtlas-Device": "dev-2" });
+  check("the daily limit holds (4 a day for this iPad)", r.status === 202 && r2.status === 202 && r3.status === 429, `${r.status} ${r2.status} ${r3.status}`);
+  await until(b.id, 20000);
+  delete process.env.FAKE_SLOW;
+  check("an unknown reading is 404", (await fetch(`${B}/v1/jobs/nope`)).status === 404);
+}
+
+console.log(results.join("\n"));
+server.close();
+process.exit(results.some((x) => x.startsWith("FAIL")) ? 1 : 0);

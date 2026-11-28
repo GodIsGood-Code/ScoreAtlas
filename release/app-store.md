@@ -16,13 +16,14 @@ subtitle 29/30, promotional text 165/170, description under 4,000, keywords 94/1
 | Age rating | 4+ (answer "None" to every content question) | |
 | Copyright | © 2026 Ethan Chen | |
 | Contact email (for Apple and the support page) | heart.of.Eitanium@gmail.com | |
-| Support URL | https://godisgood-code.github.io/ScoreAtlas/support.html | |
-| Marketing URL (optional) | https://godisgood-code.github.io/ScoreAtlas/ | |
-| Privacy Policy URL | https://godisgood-code.github.io/ScoreAtlas/privacy.html | |
+| Support URL | https://atlas619.com/support.html | |
+| Marketing URL (optional) | https://atlas619.com | |
+| Privacy Policy URL | https://atlas619.com/privacy.html | |
+| Bundle ID | com.atlas619.scoreatlas | |
 
 ## Promotional text (170 characters; can be changed any time without a new review)
 
-Play, and ScoreAtlas turns the page. It listens to your piano, follows along in your sheet music, and shows you how your practice went. Free, private, works offline.
+Play, and ScoreAtlas turns the page. It reads your sheet music, listens to your piano, follows along and shows how your practice went. Free and private.
 
 ## Description (4,000 characters)
 
@@ -36,8 +37,9 @@ FOLLOWS YOUR PLAYING, NOT A METRONOME
 • Repeats, first and second endings, D.C., D.S., coda and Fine are followed in the order you play them.
 • Playing something that isn't in the piece, like warming up, doesn't move the page.
 
-TWO WAYS TO LEARN A PIECE
-• Add the piece's sheet music as a MusicXML file (from MuseScore, or read from your own scan with the free Audiveris app), and ScoreAtlas follows it straight away, even pieces with a choir or orchestra part, listening only for the parts you play.
+IT READS YOUR MUSIC FOR YOU
+• Add a PDF (scans and phone photos of music work) and tap Read the music. In a minute or two ScoreAtlas knows every note and bar, and can follow you. Keep practicing meanwhile.
+• Already have the sheet music as MusicXML (from MuseScore, Sibelius, Finale or Dorico)? Add it and ScoreAtlas follows straight away, even pieces with a choir or orchestra part, listening only for the parts you play.
 • Or teach it: play the piece once (or just a section) while turning pages yourself, and ScoreAtlas remembers where to turn.
 
 PRACTICE TOOLS
@@ -62,7 +64,7 @@ EVERYTHING A MUSIC STAND NEEDS
 • Works offline at the venue, with no account and no Wi-Fi needed.
 
 PRIVATE BY DESIGN
-Your music, recordings and markings never leave your iPad. ScoreAtlas uses the microphone only to follow your playing, on the device, while Follow or Teach is on. No account, no ads, no tracking.
+Your library, recordings and markings stay on your iPad. When you ask ScoreAtlas to read a PDF, it goes to ScoreAtlas's own reader and is deleted as soon as the notes are read. The microphone is used only to follow your playing, on the device. No account, no ads, no tracking.
 
 Made by a pianist, for pianists.
 
@@ -74,7 +76,7 @@ sheet music,page turner,piano,score,pdf,practice,follow,metronome,music stand,se
 
 ## What's New (version 1.0)
 
-First release. Play, and ScoreAtlas turns the page. Start with the Warm-ups sample in your library: tap Follow and play.
+First release. Play, and ScoreAtlas turns the page. Add a PDF and tap Read the music, or start with the Warm-ups sample in your library: tap Follow and play.
 
 ## Microphone permission text (goes in the app's Info.plist as NSMicrophoneUsageDescription)
 
@@ -82,12 +84,21 @@ ScoreAtlas listens to your playing so it can follow along in the music and turn 
 
 ## App Privacy questionnaire ("nutrition label")
 
-- Do you or your third-party partners collect data from this app? **No.** Result shown on the store: **Data Not Collected.**
-- Why that's accurate: the app has no account, no analytics, no ads and no server. Sheet music, lessons, markings,
-  practice history and recordings are stored only on the iPad (in the app's own storage). Microphone sound is analyzed
-  on the device and only kept in memory for "Listen back" and "Check my notes" until the next session (the note
-  recognition model is part of the app and runs on the iPad), unless the pianist taps Keep this take, which saves it
-  on the iPad only. Nothing is sent anywhere unless the pianist shares a file themselves.
+Since 0.6 the app sends one thing off the iPad: a PDF the pianist asks it to read (Read the music for me), to
+ScoreAtlas's own reader at api.atlas619.com. It's deleted once read (the sheet music once fetched; leftovers within an
+hour), with no account, name or contact details. Apple counts data as "collected" when it can be accessed longer than
+needed to handle the request in real time. A reading takes a minute or two and waits up to an hour for the app, so
+the safe, honest answer is to declare it:
+
+- Do you or your third-party partners collect data from this app? **Yes.**
+- Data type: **User Content → Other User Content** (the PDF of sheet music). Nothing else.
+- Used for: **App Functionality** only.
+- Linked to the user's identity? **No.** Used for tracking? **No.**
+
+The store then shows **Data Not Linked to You: User Content**, which is accurate and still reassuring. (Everything
+else stays on the iPad: sheet music, lessons, markings, practice history and recordings; microphone sound is analyzed
+on the device and never sent. The random device number and internet address the reader sees are used only for the
+daily limit, not stored with the file, and forgotten at the end of the day.)
 
 ## Notes for Apple's reviewer (App Review Information)
 
@@ -95,7 +106,10 @@ ScoreAtlas follows a pianist's playing through the microphone and turns the page
 The sample piece "Warm-ups" opens on first launch with its sheet music already added: tap Follow and play its scales
 on a piano (or play a recording of them near the iPad): the bar being played is highlighted and the pages turn by
 themselves. Without a piano: tap Piece, then Teach, play or hum along for a few seconds while tapping the right side
-of the page to turn, then tap Done. Tap Follow and play or hum the same thing again: the page turns by itself. Everything runs on the device; no account or sign-in is needed.
+of the page to turn, then tap Done. Tap Follow and play or hum the same thing again: the page turns by itself.
+To try reading sheet music: in the Library, tap Add music and pick any PDF of piano music, then tap Read the music.
+ScoreAtlas's reader (api.atlas619.com, run by the developer with the open-source Audiveris) sends back its notes in a
+minute or two, and the piece is ready to follow. No account or sign-in is needed.
 
 ## Screenshots (made, in `release/screenshots/`)
 

@@ -26,7 +26,9 @@ const AXE = fs.readFileSync(process.env.AXE, 'utf8');
     'Library': async () => { await page.keyboard.press('Escape'); await page.click('#libraryBtn'); await page.waitForSelector('.lib-piece'); },
     'Mark toolbar (stamps)': async () => { await page.keyboard.press('Escape'); await page.click('#markBtn'); await page.click('[data-tool="stamp"]'); },
     'Metronome': async () => { await page.click('#markDone'); await page.click('#practiceBtn'); await page.click('#openMetro'); },
-    'Edit pages': async () => { await page.click('#metroClose'); await page.click('#helpBtn').catch(() => {}); if (await page.isHidden('#card')) await page.click('#helpBtn'); await page.click('#editPagesBtn'); await page.waitForTimeout(800); },
+    'Read the music card': async () => { await page.evaluate(() => { document.getElementById('readAskTitle').textContent = 'Read the music in “aba_dc”?'; document.getElementById('readAsk').hidden = false; }); },
+    'Reading status': async () => { await page.evaluate(() => { document.getElementById('readAsk').hidden = true; }); if (await page.isHidden('#card')) await page.click('#helpBtn'); await page.evaluate(() => { const b = document.getElementById('readStatus'); b.hidden = false; document.getElementById('readText').textContent = 'Reading the music: page 2 of 4…'; }); },
+    'Edit pages': async () => { await page.evaluate(() => { document.getElementById('readStatus').hidden = true; }); if (await page.isVisible('#metroBar')) await page.click('#metroClose'); if (await page.isHidden('#card')) await page.click('#helpBtn'); await page.click('#editPagesBtn'); await page.waitForTimeout(800); },
   };
   let total = 0;
   for (const theme of ['light', 'dark']) {

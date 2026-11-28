@@ -310,7 +310,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 0.5.4.2 · free · everything stays on this iPad.</p>
+        <p class="note" id="aboutText">ScoreAtlas version 0.6 · free · your music stays on this iPad (only PDFs you ask it to read go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://godisgood-code.github.io/ScoreAtlas/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -340,19 +340,18 @@
       </div>
       <details open><summary>Getting started</summary>
         <ol>
-          <li>Tap the piece's name at the top left to open your <b>Library</b>, then <b>Add music</b>: a PDF (scans and photos of music work), with its sheet music file if you have one.</li>
-          <li>Tap <b>Piece</b> and either <b>Add sheet music</b> (a MusicXML file) or <b>Teach</b> it.</li>
+          <li>Tap the piece's name at the top left to open your <b>Library</b>, then <b>Add music</b>: a PDF (scans and photos of music work).</li>
+          <li>Tap <b>Read the music</b> when ScoreAtlas offers. In a minute or two the piece is ready to follow (you can keep using the app meanwhile). Or tap <b>Piece</b> to add a sheet music file you already have, or to <b>Teach</b> it.</li>
           <li>Tap <b>Follow</b> and play. The first time, allow the microphone.</li>
           <li>To try it straight away: the sample piece, <b>Warm-ups</b>, already has its sheet music. Open it from the Library, tap Follow and play from any page.</li>
         </ol>
       </details>
-      <details><summary>Sheet music (MusicXML)</summary>
+      <details><summary>Sheet music: reading the music</summary>
         <p>With the piece's sheet music, ScoreAtlas follows it straight away, with no teaching, and highlights the bar you're playing.</p>
         <ul>
-          <li><b>From MuseScore.com:</b> download the piece as MusicXML.</li>
-          <li><b>From your own scan:</b> open the PDF in the free Audiveris app on a Mac or PC, let it read the music, and export MusicXML (.mxl).</li>
-          <li><b>Easiest, with a Mac:</b> the <b>ScoreAtlas Reader</b> helper (download it from <a href="https://godisgood-code.github.io/ScoreAtlas/mac/ScoreAtlas-Reader.zip" target="_blank" rel="noopener">godisgood-code.github.io/ScoreAtlas/mac/ScoreAtlas-Reader.zip</a> on the Mac, unzip, double-click the installer once). Drop PDFs onto it; each PDF and its sheet music appear in the ScoreAtlas folder in iCloud Drive.</li>
-          <li>On the iPad: <b>Library → Add music</b>, pick the PDF and its .mxl together (several pieces at once is fine). Or, for the open piece, <b>Piece → Add sheet music</b>.</li>
+          <li><b>Read the music for me</b> (offered when you add a PDF, and under <b>Piece</b>): the PDF goes to ScoreAtlas's reader, which finds the notes and bars and sends back the sheet music, usually in a minute or two (about 10 to 15 seconds a page). You can keep playing, or close the app: it's added when the piece is open. The PDF is deleted from the reader as soon as it's read. Needs an internet connection.</li>
+          <li>Clear, straight scans read best. If a reading fails or Follow gets lost in places, try a cleaner scan, sheet music from elsewhere, or <b>Teach</b>.</li>
+          <li><b>Already have the sheet music?</b> MusicXML (.mxl, .musicxml) from MuseScore.com, Audiveris, Sibelius, Finale or Dorico: <b>Library → Add music</b>, pick the PDF and its file together (several pieces at once is fine), or, for the open piece, <b>Piece → Add sheet music</b>.</li>
           <li><b>Sheet music options</b>: tick only the parts you play (a choir or orchestra part is left out), type the page the music starts on (one movement of a longer PDF), or the first bar of each page if the file came from a different edition.</li>
         </ul>
       </details>
@@ -417,14 +416,23 @@
       <div class="actions"><button id="helpTour" class="btn small" type="button">Show the welcome tour</button></div>
     </aside>
 
+    <div class="tour" id="readAsk" hidden role="dialog" aria-modal="true" aria-labelledby="readAskTitle">
+      <div class="tour-card read-ask">
+        <h2 id="readAskTitle">Read the music?</h2>
+        <p id="readAskText"></p>
+        <p class="note">The PDF goes to ScoreAtlas's own reader (Audiveris, on atlas619.com) over a secure connection. It's used only to read the notes, deleted as soon as they're read, and never shared. No account, no name.</p>
+        <label class="check"><input type="checkbox" id="readAlways"> Always read PDFs I add without sheet music</label>
+        <div class="actions"><button id="readNo" class="btn" type="button">Not now</button><button id="readYes" class="btn primary" type="button">Read the music</button></div>
+      </div>
+    </div>
     <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-label="Welcome to ScoreAtlas">
       <div class="tour-card">
         <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-book"/></svg></span><h2>Welcome to ScoreAtlas</h2><p>Your sheet music on iPad, with pages that turn by themselves while you play.</p></div>
         <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-plus"/></svg></span><h2>Bring your music</h2><p>Tap the piece's name at the top left to open your Library, then <b>Add music</b>. Scans and photos of music work; add the sheet music file with it if you have one.</p></div>
-        <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-piece"/></svg></span><h2>Teach it, or add the sheet music</h2><p>Under <b>Piece</b>: add the piece's MusicXML file and ScoreAtlas follows it right away, or <b>Teach</b> it by playing it once while turning the pages yourself.</p></div>
+        <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-piece"/></svg></span><h2>It reads the music for you</h2><p>Add a PDF and tap <b>Read the music</b>: in a minute or two ScoreAtlas knows every bar and can follow you. Or, under <b>Piece</b>, <b>Teach</b> it by playing it once while turning the pages yourself.</p></div>
         <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-mic"/></svg></span><h2>Tap Follow and play</h2><p>The bar you're playing lights up, and the page turns just before you need it. Stop, repeat, skip around: it keeps up. Try it now on the sample piece, Warm-ups: its sheet music is ready.</p></div>
         <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-loop"/></svg></span><h2>Practice with purpose</h2><p>The <b>Practice</b> menu: loop a passage, work on your trouble spots, practice hands separately, hear the music, use the metronome. Write fingerings and markings with Apple Pencil (tap <b>Mark</b> first).</p></div>
-        <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-lock"/></svg></span><h2>Ready for the stage</h2><p>Setlists, two pages side by side, half-page turns and a lock for performing. Everything stays on your iPad and works offline.</p><p class="note">When you first tap Follow, allow the microphone.</p></div>
+        <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-lock"/></svg></span><h2>Ready for the stage</h2><p>Setlists, two pages side by side, half-page turns and a lock for performing. Your music stays on your iPad and works offline (reading a PDF needs the internet once).</p><p class="note">When you first tap Follow, allow the microphone.</p></div>
         <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
         <div class="tour-nav">
           <button id="tourSkip" class="btn small flat" type="button">Skip</button>
@@ -444,13 +452,20 @@
         <div class="lesson-row">
           <p class="lesson" id="lessonInfo"></p>
         </div>
+        <div class="reading" id="readStatus" hidden>
+          <span class="reading-dot" aria-hidden="true"></span>
+          <p id="readText" role="status"></p>
+          <button id="readRetry" class="btn small" type="button" hidden>Try again</button>
+          <button id="readCancel" class="btn small quiet" type="button">Cancel</button>
+        </div>
         <div class="actions">
+          <button id="readBtn" class="btn small primary" type="button">Read the music for me</button>
           <button id="scoreBtn" class="btn small" type="button">Add sheet music</button>
           <button id="teachBtn" class="btn small" type="button" aria-pressed="false">Teach</button>
           <button id="forgetBtn" class="btn small quiet" type="button" hidden>Forget</button>
           <input id="scoreInput" type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
         </div>
-        <p class="note">Sheet music (MusicXML, from Audiveris or MuseScore) lets the app follow without teaching. Tip: in the Library, Add music takes a PDF and its sheet music together. Teach: play the piece, or any part of it, turning pages yourself.</p>
+        <p class="note"><b>Read the music for me</b> sends the PDF to ScoreAtlas's reader, which turns it into sheet music the app can follow (a minute or two; the PDF is deleted from the reader right after). Already have the sheet music (MusicXML from MuseScore or Audiveris)? Add it instead. Teach: play the piece, or any part of it, turning pages yourself.</p>
         <details class="score-opts" id="scoreOpts" hidden>
           <summary>Sheet music options</summary>
           <fieldset id="partsBox" hidden>

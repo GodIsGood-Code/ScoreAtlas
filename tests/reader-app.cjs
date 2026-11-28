@@ -1,0 +1,109 @@
+// "Read the music for me" in a real browser: a PDF added without sheet music, the permission card, progress in the
+// Piece panel and the library, the sheet music arriving and Follow ready; a reading that carries on after a reload;
+// a failed reading with Try again; Cancel.
+//   NODE_PATH="$(npm root -g)" node tests/reader-app.cjs                  (a stand-in Audiveris, about 40 s)
+//   READER=http://localhost:8792 NODE_PATH="$(npm root -g)" node tests/reader-app.cjs   (a running server, e.g. the
+//   Docker image: docker run -p 8792:8080 -e TRUST_PROXY=0 scoreatlas-reader)
+const { chromium } = require('playwright');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { spawn } = require('child_process');
+const { serve } = require('./serve.cjs');
+
+const ROOT = path.resolve(__dirname, '..');
+const ORIGIN = 'http://localhost:8765';
+
+(async () => {
+  let readerProc = null, READER = process.env.READER;
+  if (!READER) {
+    READER = 'http://localhost:8793';
+    readerProc = spawn(process.execPath, [path.join(ROOT, 'server/reader.mjs')], {
+      env: { ...process.env, PORT: '8793', DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'reader-')), AUDIVERIS: path.join(__dirname, 'fake-audiveris.sh'), FAKE_SLOW: '1.5', TRUST_PROXY: '0', WORKERS: '1' },
+      stdio: 'ignore',
+    });
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  const server = await serve(ROOT);
+  const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'pt-read-')), { viewport: { width: 1032, height: 1376 } });
+  await ctx.addInitScript((u) => { try { localStorage.setItem('pt-reader-url', u); localStorage.setItem('pt-test-read', '1'); } catch {} }, READER);
+  const page = ctx.pages()[0] || (await ctx.newPage());
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const results = [];
+  const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  (' + extra + ')' : ''}`);
+  const info = () => page.textContent('#lessonInfo');
+  await page.goto(`${ORIGIN}/`);
+  await page.waitForFunction(() => /\d+ \/ \d+/.test(document.querySelector('#pageNum').value));
+
+  // ---------- a PDF without its sheet music ----------
+  await page.setInputFiles('#fileInput', [path.join(__dirname, 'fixtures/aba_dc.pdf')]);
+  const asked = await page.waitForSelector('#readAsk:not([hidden])', { timeout: 10000 }).then(() => true, () => false);
+  check('adding a PDF without sheet music offers to read it', asked && /aba_dc/.test(await page.textContent('#readAskTitle')), await page.textContent('#readAskTitle').catch(() => ''));
+  await page.waitForTimeout(400); // the card fades in
+  await page.screenshot({ path: path.join(__dirname, 'output/read-ask.png') });
+  await page.click('#readYes');
+  check('the card closes and reading starts', await page.isHidden('#readAsk'));
+  if (await page.isHidden('#card')) await page.click('#helpBtn');
+  const showing = await page.waitForFunction(() => /Reading the music|Waiting to be read|Almost ready/.test(document.querySelector('#readText').textContent), null, { timeout: 15000 }).then(() => true, () => false);
+  check('the Piece panel shows the reading', showing && await page.isVisible('#readStatus') && await page.isHidden('#readBtn'), await page.textContent('#readText'));
+  await page.screenshot({ path: path.join(__dirname, 'output/reading.png') });
+  const ready = await page.waitForFunction(() => /Sheet music: 16 measures/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 240000 }).then(() => true, () => false);
+  check('the sheet music arrives and is added', ready, await info());
+  check('Follow is ready, and the reading line is gone', (await page.getAttribute('#followBtn', 'data-ready')) === 'true' && await page.isHidden('#readStatus'));
+  check('the measures are found on the pages', (await page.evaluate(() => window.pageTurner.layoutOnPage().length)) >= 6);
+
+  // ---------- read from the Piece panel, then reload while it's being read ----------
+  await page.evaluate(async () => {
+    const pdf = await (await fetch('samples/warm-ups.pdf')).arrayBuffer();
+    window.__file = new File([pdf], 'Warm-ups copy.pdf', { type: 'application/pdf' });
+  });
+  // add the sample under another name: no sheet music
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.items.add(window.__file); const i = document.querySelector('#fileInput'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForSelector('#readAsk:not([hidden])', { timeout: 10000 });
+  await page.click('#readNo');
+  if (await page.isHidden('#card')) await page.click('#helpBtn');
+  check('Not now leaves the button in the Piece panel', await page.isVisible('#readBtn'));
+  await page.click('#readBtn');
+  await page.check('#readAlways');
+  await page.click('#readYes');
+  await page.waitForFunction(() => /Reading|Waiting/.test(document.querySelector('#readText').textContent), null, { timeout: 15000 }).catch(() => {});
+  await page.keyboard.press('Escape');
+  await page.click('#libraryBtn');
+  await page.waitForSelector('.lib-piece');
+  const libLine = await page.$eval('.lib-piece[data-piece="Warm-ups copy"] .lib-reading', (e) => e.textContent).catch(() => '');
+  check('the library shows the reading too', /Reading|Waiting|Almost/.test(libLine), libLine);
+  await page.screenshot({ path: path.join(__dirname, 'output/reading-library.png') });
+  await page.reload();
+  await page.waitForFunction(() => /\d+ \/ \d+/.test(document.querySelector('#pageNum').value));
+  const after = await page.waitForFunction(() => /Sheet music: \d+ measures/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 300000 }).then(() => true, () => false);
+  check('a reading carries on after the app is reopened', after, await info());
+
+  // ---------- "always read" remembered: the next PDF is read without asking ----------
+  if (!process.env.READER) {
+    // ---------- a reading that fails, then Cancel ----------
+    readerProc.kill();
+    readerProc = spawn(process.execPath, [path.join(ROOT, 'server/reader.mjs')], {
+      env: { ...process.env, PORT: '8793', DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'reader-')), AUDIVERIS: path.join(__dirname, 'fake-audiveris.sh'), FAKE_FAIL: '1', FAKE_SLOW: '0.2', TRUST_PROXY: '0' },
+      stdio: 'ignore',
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    await page.evaluate(async () => {
+      const pdf = await (await fetch('tests/fixtures/scan-test.pdf')).arrayBuffer();
+      const dt = new DataTransfer(); dt.items.add(new File([pdf], 'Scanned piece.pdf', { type: 'application/pdf' }));
+      const i = document.querySelector('#fileInput'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const noAsk = await page.waitForSelector('#readAsk:not([hidden])', { timeout: 2500 }).then(() => false, () => true);
+    check('with "always read" on, the next PDF is read without asking', noAsk);
+    if (await page.isHidden('#card')) await page.click('#helpBtn');
+    const failed = await page.waitForFunction(() => /couldn't read/.test(document.querySelector('#readText').textContent), null, { timeout: 30000 }).then(() => true, () => false);
+    check('a failed reading says so, with Try again', failed && await page.isVisible('#readRetry'), await page.textContent('#readText'));
+    await page.click('#readCancel');
+    check('Dismiss clears it and the button comes back', await page.isHidden('#readStatus') && await page.isVisible('#readBtn'));
+  }
+
+  check('no page errors', errors.length === 0, errors.join(' | '));
+  console.log(results.join('\n'));
+  await ctx.close();
+  server.close();
+  if (readerProc) readerProc.kill();
+  process.exit(results.some((r) => r.startsWith('FAIL')) ? 1 : 0);
+})();

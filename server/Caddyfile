@@ -1,0 +1,28 @@
+# Caddy: HTTPS certificates (Let's Encrypt, renewed by itself), the website and the reading service.
+# DOMAIN comes from server/.env (atlas619.com).
+
+{$DOMAIN} {
+	root * /srv/site
+	encode gzip
+	file_server
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+api.{$DOMAIN} {
+	request_body {
+		max_size 45MB
+	}
+	reverse_proxy reader:8080
+}

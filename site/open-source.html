@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScoreAtlas Open Source</title>
+<meta name="description" content="The open-source software ScoreAtlas is built on, including Audiveris.">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/icon-192.png" alt="">ScoreAtlas</a>
+    <nav aria-label="Site"><a class="hide-sm" href="./#features">Features</a><a href="support.html">Support</a></nav>
+  </div>
+</header>
+<main class="doc">
+<p class="eyebrow">ScoreAtlas</p>
+<h1>Open source</h1>
+<p>ScoreAtlas's own code is public at <a href="https://github.com/GodIsGood-code/ScoreAtlas">github.com/GodIsGood-code/ScoreAtlas</a>.
+It is built on the following open-source software, with thanks.</p>
+<h2>The music reader: Audiveris</h2>
+<p>ScoreAtlas's reader (api.atlas619.com) runs <a href="https://github.com/Audiveris/audiveris">Audiveris</a> 5.9.0, an
+optical music recognition program by Hervé Bitteur and contributors, licensed under the
+<a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License, version 3</a>. Its complete source code is
+at <a href="https://github.com/Audiveris/audiveris/tree/5.9.0">github.com/Audiveris/audiveris (tag 5.9.0)</a>. ScoreAtlas uses it
+unchanged, as a separate program; the only difference in our build is that one optional library Audiveris doesn't use for exporting
+is left out. Exactly how the reader is built and run (the build recipe, Docker image and the small service around it) is public in
+<a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server">ScoreAtlas's server folder</a>. Its text recognition uses
+<a href="https://github.com/tesseract-ocr/tesseract">Tesseract</a> language data (Apache 2.0).</p>
+<h2>In the app</h2>
+<ul>
+<li><a href="https://github.com/mozilla/pdf.js">PDF.js</a>: shows PDFs. Apache 2.0.</li>
+<li><a href="https://github.com/Hopding/pdf-lib">pdf-lib</a>: edits pages and builds marked-up PDFs. MIT.</li>
+<li><a href="https://github.com/tensorflow/tfjs">TensorFlow.js</a> and <a href="https://github.com/spotify/basic-pitch-ts">Basic Pitch</a>:
+hear the notes for Check my notes, on the device. Apache 2.0.</li>
+<li><a href="https://github.com/101arrowz/fflate">fflate</a>: unzips sheet music files. MIT.</li>
+<li><a href="https://capacitorjs.com">Capacitor</a>: the iPad app around the web app. MIT.</li>
+<li>Typefaces: Atkinson Hyperlegible, Fraunces and IBM Plex Mono. SIL Open Font License.</li>
+</ul>
+<p>Their license texts are in the app's <a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/vendor">vendor folder</a>.</p>
+
+</main>
+<footer>
+  <div class="wrap">
+    <span>© 2026 Ethan Chen</span>
+    <nav aria-label="More"><a href="privacy.html">Privacy</a><a href="support.html">Support</a><a href="terms.html">Terms</a><a href="open-source.html">Open source</a></nav>
+  </div>
+</footer>
+</body>
+</html>
