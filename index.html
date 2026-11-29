@@ -310,7 +310,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 1.0 · free · your music stays on this iPad (only PDFs you ask it to read go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 1.0.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed when matching a cleaner copy, go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -353,7 +353,7 @@
           <li><b>Read the music for me</b> (offered when you add a PDF, and under <b>Piece</b>): the PDF goes to ScoreAtlas's reader, which finds the notes and bars and sends back the sheet music, usually in a minute or two (about 10 to 15 seconds a page). You can keep playing, or close the app: it's added when the piece is open. The PDF is deleted from the reader as soon as it's read. Needs an internet connection.</li>
           <li>Clear, straight scans read best. If a reading fails or Follow gets lost in places, try a cleaner scan, sheet music from elsewhere, or <b>Teach</b>.</li>
           <li><b>Already have the sheet music?</b> MusicXML (.mxl, .musicxml) from MuseScore.com, Audiveris, Sibelius, Finale or Dorico: <b>Library → Add music</b>, pick the PDF and its file together (several pieces at once is fine), or, for the open piece, <b>Piece → Add sheet music</b>.</li>
-          <li><b>Sheet music options</b>: tick only the parts you play (a choir or orchestra part is left out), type the page the music starts on (one movement of a longer PDF), or the first bar of each page if the file came from a different edition.</li>
+          <li><b>Sheet music options</b>: tick only the parts you play (a choir or orchestra part is left out), type the page the music starts on (one movement of a longer PDF), or the first bar of each page if the file came from a different edition (<b>Read them from my pages</b> fills those in from the bar numbers printed on your pages).</li>
         </ul>
       </details>
       <details id="readHelp"><summary>When the music can't be read</summary>
@@ -372,7 +372,7 @@
           <dt>No reason, or "Can't reach the reader"</dt>
           <dd>Check the internet connection and tap Try again. If it keeps failing, try a cleaner copy, or tell us (Help → Support).</dd>
         </dl>
-        <p><b>A cleaner copy</b> is often the quickest fix: under Piece, tap <b>Try a cleaner copy</b> (or "Have a cleaner copy of this piece?") and pick a sharper scan or a clean edition of the same music (IMSLP has free public-domain editions of most classical pieces). Your own pages, with your markings, stay on screen: only the notes come from the cleaner copy. If its pages are laid out differently, the app asks which bar starts each of your pages, with a picture of each page's corner where the bar numbers are printed.</p>
+        <p><b>A cleaner copy</b> is often the quickest fix: under Piece, tap <b>Try a cleaner copy</b> (or "Have a cleaner copy of this piece?") and pick a sharper scan or a clean edition of the same music (IMSLP has free public-domain editions of most classical pieces). Your own pages, with your markings, stay on screen: only the notes come from the cleaner copy. If its pages are laid out differently, the app reads the bar numbers printed on your pages to match the bars to them, and shows each page's corner so you can check.</p>
         <p><b>Still not readable?</b> Add a MusicXML file from elsewhere (MuseScore.com, or a notation program), or <b>Teach</b> the piece: play it once while turning the pages yourself.</p>
       </details>
       <details><summary>Teaching a piece</summary>
@@ -449,6 +449,7 @@
       <div class="tour-card bars-ask">
         <h2 id="barsAskTitle">Match the bars to your pages</h2>
         <p id="barsAskText"></p>
+        <p class="note bars-read" id="barsReadNote" role="status" hidden></p>
         <div class="bars-grid" id="barsGrid"></div>
         <div class="actions"><button id="barsLater" class="btn" type="button">Later</button><button id="barsOk" class="btn primary" type="button">Follow with these</button></div>
       </div>
@@ -519,7 +520,7 @@
           <p class="note">For a piece with several movements in one PDF: add one movement's sheet music and type the page it starts on.</p>
           <label class="field" for="barsInput">First bar on each following page</label>
           <input id="barsInput" type="text" inputmode="numeric" autocomplete="off" placeholder="for example 12, 27, 41">
-          <p class="note">Only needed when the sheet music came from somewhere else or its pages don't match your PDF.</p>
+          <p class="note">Only needed when the sheet music came from somewhere else or its pages don't match your PDF. <button id="barsReadBtn" class="link-btn inline" type="button">Read them from my pages</button></p>
           <div class="actions"><button id="applyBtn" class="btn small primary" type="button">Apply</button></div>
           <p class="note">Not read well? <button id="cleanAgain" class="link-btn inline" type="button">Read the notes again from a cleaner copy</button></p>
         </details>

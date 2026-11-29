@@ -89,7 +89,9 @@ Then tell Claude, who checks it from here too. Type `exit` to leave the server.
 
 `reader.mjs`, no dependencies: `POST /v1/read?name=` (PDF body, header `X-ScoreAtlas-Device`) → 202 `{ id, pages,
 position }`; `GET /v1/jobs/:id` → `{ state: queued|reading|done|failed, position, page, pages, files, error }` (page
-from Audiveris's "Loaded image #N"); `GET /v1/jobs/:id/files/:name`; `DELETE /v1/jobs/:id`; `GET /v1/health`. A queue
+from Audiveris's "Loaded image #N"); `GET /v1/jobs/:id/files/:name`; `DELETE /v1/jobs/:id`; `POST /v1/numbers` (JSON `{ crops: [base64 PNG] }`, up
+to 400 small pictures of where lines of music start on the pianist's own pages → `{ texts }`, the digits Tesseract reads
+in each; `DAILY_NUMBERS` (40) a day per device; pictures deleted at once); `GET /v1/health`. A queue
 runs `WORKERS` Audiveris processes (`-batch -export`, 30 min limit, `-Xmx3g`); the PDF is deleted once read, the job
 when fetched or `KEEP_MIN` (60) after it ends, everything at start. Daily limits per device id and per address (the
 address limit is `IP_FACTOR` (4) times larger, for shared Wi-Fi), counted in memory with hashed keys. CORS for

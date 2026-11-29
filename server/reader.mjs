@@ -5,6 +5,9 @@
 //   GET    /v1/jobs/:id                 → { state: queued|reading|done|failed, position, pages, page, files, error }
 //   GET    /v1/jobs/:id/files/:name     → the .mxl
 //   DELETE /v1/jobs/:id                 → removes the job and its files at once
+//   POST   /v1/numbers                  body: { crops: [PNG as base64] }       → { texts: [digits read in each] }
+//          (small pictures of the corner where a line of music starts, cut out by the app from the pianist's own pages,
+//          so it can tell the printed bar numbers; nothing is kept)
 //   GET    /v1/health                   → { ok, version, queued, reading }
 //
 // Privacy: files live only in DATA/jobs/<id>/, are deleted when the app has fetched them (DELETE) or KEEP_MIN after
@@ -23,6 +26,8 @@ export const CONFIG = {
   port: +env("PORT", 8080),
   data: env("DATA", "/data"),
   audiveris: env("AUDIVERIS", "/opt/audiveris/bin/Audiveris"),
+  tesseract: env("TESSERACT", "tesseract"),
+  dailyNumbers: +env("DAILY_NUMBERS", 40), // bar-number readings per iPad a day
   workers: +env("WORKERS", 2),
   maxMB: +env("MAX_MB", 40),
   maxPages: +env("MAX_PAGES", 60),
@@ -35,7 +40,7 @@ export const CONFIG = {
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "4"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "5"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting
@@ -244,6 +249,50 @@ async function handleRead(req, res, url) {
   json(res, 202, publicJob(j));
 }
 
+// Bar numbers: the app sends small pictures (the top-left corner of each line of music on the pianist's pages) and
+// gets back the digits Tesseract reads in each. Pictures are written to a scratch folder, read, and deleted at once.
+const numberCounts = new Map(); // `${day}|${who}` -> requests
+async function handleNumbers(req, res) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 6 * 1048576) return json(res, 413, { error: "Too many pictures at once." });
+    chunks.push(c);
+  }
+  let crops;
+  try { crops = JSON.parse(Buffer.concat(chunks).toString("utf8")).crops; } catch { crops = null; }
+  if (!Array.isArray(crops) || !crops.length || crops.length > 400) return json(res, 400, { error: "Send { crops: [...] } with 1 to 400 pictures." });
+  const device = String(req.headers["x-scoreatlas-device"] || "").slice(0, 64);
+  const who = device ? `dev:${hash(device)}` : `ip:${hash(clientIp(req))}`;
+  const d = day();
+  for (const k of [...numberCounts.keys()]) if (!k.startsWith(d)) numberCounts.delete(k);
+  const n = numberCounts.get(`${d}|${who}`) || 0;
+  if (n >= CONFIG.dailyNumbers * (who.startsWith("ip:") ? CONFIG.ipFactor : 1)) return json(res, 429, { error: "Too many bar-number readings today. Try again tomorrow." });
+  numberCounts.set(`${d}|${who}`, n + 1);
+  const dir = path.join(CONFIG.data, "numbers", randomUUID());
+  await fs.mkdir(dir, { recursive: true });
+  const texts = new Array(crops.length).fill("");
+  try {
+    const one = async (i) => {
+      const buf = Buffer.from(String(crops[i] || "").replace(/^data:image\/png;base64,/, ""), "base64");
+      if (buf.length < 8 || buf.length > 200000 || buf.readUInt32BE(0) !== 0x89504e47) return; // not a PNG
+      const f = path.join(dir, `${i}.png`);
+      await fs.writeFile(f, buf);
+      texts[i] = await new Promise((resolve) => {
+        execFile(CONFIG.tesseract, [f, "-", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789"],
+          { timeout: 15000, env: { ...process.env, OMP_THREAD_LIMIT: "1" } },
+          (err, out) => resolve(err ? "" : String(out).replace(/\s+/g, " ").trim().slice(0, 40)));
+      });
+    };
+    let next = 0;
+    await Promise.all([0, 1].map(async () => { while (next < crops.length) await one(next++); }));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+  json(res, 200, { texts });
+}
+
 export async function handle(req, res) {
   cors(req, res);
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
@@ -254,6 +303,7 @@ export async function handle(req, res) {
       return json(res, 200, { ok: true, version: VERSION, queued: queue.length, reading: running });
     }
     if (req.method === "POST" && url.pathname === "/v1/read") return await handleRead(req, res, url);
+    if (req.method === "POST" && url.pathname === "/v1/numbers") return await handleNumbers(req, res);
     if (parts[0] === "v1" && parts[1] === "jobs" && parts[2]) {
       const j = jobs.get(parts[2]);
       if (!j) return json(res, 404, { error: "That reading isn't on the server any more. Try again." });

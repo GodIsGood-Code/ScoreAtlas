@@ -22,7 +22,8 @@ RUN sed -i "s|^\(\s*\)\[group: 'javax.media', name: 'jai-core'|\1// [group: 'jav
 
 # ---- run ----
 FROM eclipse-temurin:25-jre
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils fontconfig fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+# poppler: page counts; tesseract: the bar numbers printed on the pianist's pages (POST /v1/numbers)
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils fontconfig fonts-dejavu-core tesseract-ocr && rm -rf /var/lib/apt/lists/*
 COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 COPY --from=audiveris /build/audiveris/app/build/install/app /opt/audiveris
 COPY --from=audiveris /opt/tessdata /opt/tessdata

@@ -97,6 +97,12 @@ Audiveris reads the notes. Then:</p>
 server sees your internet address as every website does; both are used only to keep anyone from overloading the reader (a daily
 limit), are not stored with the file, and are forgotten at the end of the day.</li>
 </ul>
+<h2>Reading the bar numbers on your pages</h2>
+<p>When the notes come from a cleaner copy laid out differently from your PDF (or you tap <b>Read them from my pages</b> in
+Sheet music options), the app reads the bar numbers printed on your own pages to match the bars to them. It sends only small
+pictures of the corner where each line of music starts (a few centimeters, where the bar number is printed), never the whole
+page, to the same reader, which reads the digits and deletes the pictures at once. The same rules apply: nothing is kept,
+and the daily limit counts the request the same way.</p>
 <p>The server keeps no record of what was read. Reading is never done without you asking for it.</p>
 
 <h2>The microphone</h2>
@@ -147,8 +153,8 @@ usually works, or take that page out.</li>
 </ul>
 <p><b>Try a cleaner copy:</b> pick a sharper scan or a clean edition of the same music (IMSLP has free public-domain
 editions of most classical pieces). Your own pages and markings stay on screen; only the notes come from the cleaner copy.
-If its pages are laid out differently, the app asks which bar starts each of your pages, showing each page's corner where
-the bar numbers are printed. Or add a MusicXML file, or Teach the piece: play it once while turning the pages yourself.</p></details>
+If its pages are laid out differently, the app reads the bar numbers printed on your pages to match the bars to them, and
+shows each page's corner so you can check. Or add a MusicXML file, or Teach the piece: play it once while turning the pages yourself.</p></details>
 <details><summary>Follow gets lost in some places.</summary>
 <p>The reader can misread a few bars on a difficult scan. A cleaner copy (Piece → Sheet music options → Read the notes
 again from a cleaner copy) usually helps; Teach is the backup for pieces that won't read well. Settings → Turn pages
@@ -166,7 +172,8 @@ Check the microphone and the pedal: the note names should light up as you play.<
 (.mxl, .musicxml) from MuseScore, Audiveris, Sibelius, Finale or Dorico work.</p></details>
 <details><summary>Does my music leave my iPad?</summary>
 <p>Only when ScoreAtlas reads the music in a PDF for you: the PDF goes to ScoreAtlas's reader and is deleted as soon as it has
-been read. Everything else stays on your device. See the <a href="privacy.html">privacy policy</a>.</p></details>
+been read (and, to match a cleaner copy's bars to your pages, small pictures of where the bar numbers are printed). Everything
+else stays on your device. See the <a href="privacy.html">privacy policy</a>.</p></details>
 
 <h2>Contact</h2>
 <p>Found a problem or have an idea? Email Ethan Chen at <a href="mailto:{EMAIL}">{EMAIL}</a>, or open an issue at
@@ -204,7 +211,8 @@ as a separate program, with two small differences in our build: one optional lib
 is left out, and a one-line fix stops a crash on some tempo markings (in <code>MetronomeInter.java</code>; it made a whole PDF fail to
 read). Exactly how the reader is built and run (the build recipe, Docker image and the small service around it) is public in
 <a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server">ScoreAtlas's server folder</a>. Its text recognition uses
-<a href="https://github.com/tesseract-ocr/tesseract">Tesseract</a> language data (Apache 2.0).</p>
+<a href="https://github.com/tesseract-ocr/tesseract">Tesseract</a> language data (Apache 2.0), and the bar numbers printed on your
+pages are read by the Tesseract program itself (Apache 2.0, the Ubuntu package).</p>
 <h2>In the app</h2>
 <ul>
 <li><a href="https://github.com/mozilla/pdf.js">PDF.js</a>: shows PDFs. Apache 2.0.</li>

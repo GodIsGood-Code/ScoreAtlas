@@ -17,10 +17,60 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · **1.0** (App Store launch; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · **1.0.1** (printed bar numbers, curved scans, rest turns; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.0.1 (the Schumann test, build 11):** the owner read their Henle two-piano Schumann concerto (31 pages, scanned from
+  a bound book: curved staff lines, pencil markings, four staves a line) from a cleaner copy (Edition Peters solo edition,
+  21 pages, tutti printed in the piano staves, no bar numbers); memo of a practice session (files only in the scratchpad).
+  Their points: the bar estimates in "Match the bars" were off (wanted the app to read the bar numbers), following jumped
+  around, the highlight was wrong or missing or between lines (double bars?), a page with 3 bars of rest at its end didn't
+  turn. Findings and fixes:
+  **Bar boxes** (`engine/layout.js`): the scan's curve hid most staff lines from the row search (pages 1 and 13 found no
+  bars, page 14 took each staff for a line of music). `straighten()` measures, in narrow strips, how far the lines move up
+  or down from the strip beside (row profiles matched region by region), adds the shifts up from the middle and moves
+  each column back; `findMeasures`/`findMeasuresByCount` work on the straightened page and `unstraighten` maps boxes back.
+  Count mode now groups staves by the line joining a system at its left (`joinedStaves`, search window widened to
+  +2.5 spaces, 88% ink) with `cleanGroups` dropping weak extra "staves" (pencil writing between staves) so systems are
+  one size; else the old spacing rule. All 31 Henle pages: systems of 4 found (the cadenza 2). Count on Me / Encourage
+  One Another: same or better (EOA page 6 now 12/12 on barlines; Count on Me page 6, half-width D.S./Coda systems, wrong
+  before and after). `LAYOUT_VERSION` 3 (relayout reads the printed bar numbers first for pieces with page starts).
+  **Printed bar numbers** (`engine/barnumbers.js`, `POST /v1/numbers`): `systemsOnPage` gives each system's place,
+  staves, barline count (`bars`) and double bars; the app (`pageBarNumbers`, kept as `<key>|bars`) cuts out the corner
+  above each system's start (`numberCorner`: −4 to +9 spaces, 5 spaces above, 3x, threshold 150, PNG) and the reader runs
+  Tesseract (`--psm 6`, digits, `OMP_THREAD_LIMIT=1`, two at a time; the Dockerfile installs `tesseract-ocr`; pictures
+  deleted at once; `DAILY_NUMBERS` 40). `solveBarNumbers` picks one number per system by dynamic programming: OCR tokens
+  (exact 0, a digit dropped or two tokens joined 0.8, last/first digits matching 1.2/1.4, read-but-different 3.2, unread
+  1.4) and steps by the barline count (0.8 per bar off, believed only for 1–10 bars); states (bar counted from the start,
+  printed offset) so numbering that starts again (movements, the sample's exercises) costs 2.5 (at an unnumbered line too).
+  Henle: all 31 page starts right; Warm-ups 17, 33, 49 right; the blurry scan-test within 1. The Match card fills its
+  boxes from it (`#barsReadNote`, boxes the pianist changed are kept; started already when the cleaner copy is sent);
+  Sheet music options has **Read them from my pages** (`#barsReadBtn`). With printed numbers known, each page's boxes come
+  from `findMeasures` with the printed bars per line and each measure goes into the box of its own (printed) number.
+  **Edition drift** (`barMap`): the Peters reading has 511 bars numbered to 534 (Audiveris split some, dropped others: two
+  page breaks and some systems missing) against 544 printed: 4 behind at letter G, 6 at H, 10 at the end, so page turns
+  would come bars late. Typed/read page starts (printed) go through anchors (first bar, double bars both have within 4% of
+  the even-spread guess, last bar; `MusicXML` double bars now `m.doubleBar` in score.js) to the reading's numbers; between
+  anchors the difference is spread evenly (185→180, true 181; 205→199 and 458→449 exact). `barInfo` numbers (reports,
+  Go to bar) are the printed ones then. Double bars at line ends are too faint at 1100 px to find reliably (4 of ~8 found).
+  **Rest turns** (`restTurn` in app.js): `staffInkInBoxes` measures ink besides the staff lines per staff per box (rest
+  bars ~0.3–0.7%, bars with notes 3%+); addScore marks `rests[measure]` when all the pianist's staves (ticked parts' staves
+  for the same PDF; all staves when they match; the top pair of a 4-staff line for another edition) are under 1.5% (boxes
+  over 6% of the page wide). Following, when the rest of the page is rests for the pianist and they've been quiet 0.6 s (or
+  1.5 s with one bar of slack), the page turns ("rest" in the turn log); not in two-up or half-page view, not past a loop.
+  Checked with the memo: Henle page 3, bars 29–41 played, then quiet: turned to page 4 at once.
+  **Following**: a so-so match on the page showing (`weakRatio` 0.76 for score sections) is taken after 3 lookups in a row
+  agree and move on with the playing (`weakOnPage`, `weakVotes`): the Peters reading fits real playing at only 0.45–0.7 of
+  the background, so nothing passed as good and the follower could search 17 s on the right page; synthetic suites
+  unchanged (24/24, 44/45 31/32 0 stray, 14/14, rondo 42/42, score-eval all pass). Not fixed: the recapitulation repeats
+  the exposition note for note (bars 22–41 = 271–290) and the reading is rough, so after a restart without flipping the
+  page it can pick the other copy; talking makes it jump (the memo has speech). Audiveris on the Henle pages themselves
+  (2 pages tried): 15 bars for 12, parts garbled; the cleaner copy is the right route for that scan.
+  Also: the setlist chip shows " · 2/5" again (phasec), `layoutOnPage` gives each box's bar number and rest flag. Tests:
+  `tests/barnumbers-unit.js`, `tests/barnumbers-app.cjs` (Warm-ups read in the browser through a local reader, Read
+  them from my pages), reader-app (the card fills from the scan's numbers, within 2 bars), reader-server (numbers).
+  Privacy, support and open-source pages and the About line mention the corner pictures. Version 1.0.1, iPad build 11.
 - **1.0, build 10 (long names):** the owner's long piece title ("Ethan Piano Concerto-Konzert I") with "Reading the
   cleaner copy: page 1 of 21…" ran into Rename/Remove in the library (the actions were pulled up with a negative
   margin). Library cards now keep room for the actions under the words (`.lib-open` padding-bottom, actions absolute
@@ -541,7 +591,8 @@ Steps are numbered across phases, in order. Work through them in that order unle
   `sw.js`: offline (cache `page-turner-v2`). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
-- `reader.js`: Read the music for me (see 0.6). `server/`: the reading server. `site/`: the website atlas619.com.
+- `reader.js`: Read the music for me (see 0.6), `readNumbers` (1.0.1). `server/`: the reading server. `site/`: the website atlas619.com.
+- `engine/barnumbers.js`: printed bar numbers from OCR and barline counts, and the bar map between editions (see 1.0.1).
 - `native/`: the iPad app (Capacitor 8; see Test 17 and `native/README.md`). Rebuild it (`cd native && npm install &&
   npm run build`) and commit `native/ios/App/App/public/` whenever the web app changes before an App Store upload.
 - `vendor/fonts/`: the app's typefaces (Atkinson Hyperlegible 400/700, Fraunces 600, IBM Plex Mono 500). OFL.
@@ -580,6 +631,8 @@ Steps are numbered across phases, in order. Work through them in that order unle
   - `AXE=…/axe.min.js NODE_PATH="$(npm root -g)" node tests/a11y.cjs`: accessibility (WCAG 2.1 AA) on the main screens.
   - `NODE_PATH="$(npm root -g)" node tests/long-text.cjs [--shots]`: long names and messages on every screen at four sizes
     (overlaps, cut-off text, text off the screen); run it after any UI change. Screenshots in tests/output/long-text/.
+  - `node tests/barnumbers-unit.js` and `NODE_PATH="$(npm root -g)" node tests/barnumbers-app.cjs`: printed bar numbers
+    (the solver on made-up OCR; the Warm-ups read in the browser through a local reader with Tesseract installed).
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
   - `node tests/reader-server.mjs`: the reading server with a stand-in Audiveris (`tests/fake-audiveris.sh`): CORS,
     reading with progress, the file, deletion, not a PDF, page limit, failure, queue, daily limit (`REAL=1

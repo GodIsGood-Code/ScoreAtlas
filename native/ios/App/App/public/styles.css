@@ -693,7 +693,7 @@ a.btn { text-decoration: none; }
 .lib-list .lib-actions { margin-left: auto; }
 .lib-head { flex-wrap: wrap; }
 /* the setlist chip: the name gives way, the count stays */
-#setlistText { display: flex; min-width: 0; gap: 4px; }
+#setlistText { display: flex; min-width: 0; white-space: pre; }
 #setlistText .chip-name { overflow: hidden; text-overflow: ellipsis; min-width: 2ch; }
 #setlistText .chip-count { flex: none; }
 .setlist-chip { flex: 0 1 auto; max-width: 55%; }
@@ -715,3 +715,7 @@ a.btn { text-decoration: none; }
 /* names typed by the pianist or taken from file names may have no spaces at all: they wrap anywhere instead of
    widening their panel */
 .eyebrow, .panel h3, .tour-card h2, .tour-card h3, .take-info, .lib-name, #pieceTitle, #lessonInfo, #readText, .toast { overflow-wrap: anywhere; }
+
+/* bar numbers read from the pianist's pages (the Match the bars card) */
+.bars-read { margin: 0 0 8px; color: var(--brass-strong); font-weight: 700; }
+.bars-row input.read { border-color: var(--brass); background: var(--brass-wash); }

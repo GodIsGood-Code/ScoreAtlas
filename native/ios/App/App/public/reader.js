@@ -122,6 +122,17 @@ export class Reader {
   }
 }
 
+// The bar numbers printed where lines of music start on the pianist's pages: small pictures of those corners go to
+// the reader, which sends back the digits it reads in each (nothing is kept on the server)
+export async function readNumbers(crops, url = READER_URL) {
+  const res = await fetch(`${url}/v1/numbers`, {
+    method: "POST", body: JSON.stringify({ crops }), headers: { "Content-Type": "application/json", "X-ScoreAtlas-Device": deviceId() },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !Array.isArray(body.texts)) throw new Error(body.error || `The reader said no (${res.status}).`);
+  return body.texts;
+}
+
 // A short status for the library and the Piece panel
 export function readingText(j) {
   if (!j) return "";

@@ -83,6 +83,17 @@ if (!REAL) {
   check("an unknown reading is 404", (await fetch(`${B}/v1/jobs/nope`)).status === 404);
 }
 
+// bar numbers printed on the pianist's pages (needs Tesseract installed)
+{
+  const png = (n) => fs.readFileSync(path.join(HERE, `fixtures/barnumber-${n}.png`)).toString("base64");
+  const r = await fetch(`${B}/v1/numbers`, { method: "POST", body: JSON.stringify({ crops: [png(185), png(77), "not a picture"] }), headers: { "Content-Type": "application/json", "X-ScoreAtlas-Device": "dev-3", Origin: "capacitor://localhost" } });
+  const j = await r.json().catch(() => ({}));
+  check("bar numbers are read from little pictures", r.status === 200 && j.texts && j.texts[0] === "185" && j.texts[1] === "77" && j.texts[2] === "", `${r.status} ${JSON.stringify(j)}`);
+  const bad = await fetch(`${B}/v1/numbers`, { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } });
+  check("a bar-number request without pictures is refused", bad.status === 400);
+  check("nothing is left behind", !fs.existsSync(path.join(process.env.DATA, "numbers")) || fs.readdirSync(path.join(process.env.DATA, "numbers")).length === 0);
+}
+
 console.log(results.join("\n"));
 server.close();
 process.exit(results.some((x) => x.startsWith("FAIL")) ? 1 : 0);

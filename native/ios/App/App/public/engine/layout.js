@@ -192,8 +192,12 @@ function barlines(gray, w, sys) {
   const out = [];
   for (const c of cols) {
     const last = out[out.length - 1];
-    if (last && c.x - last.x1 <= 1.6 * space) { last.x1 = c.x; last.score = Math.max(last.score, c.score); }
-    else out.push({ x0: c.x, x1: c.x, score: c.score });
+    if (last && c.x - last.x1 <= 1.6 * space) {
+      // two lines with white between them: a double bar (or a repeat sign), where a section ends
+      if (c.x - last.x1 > 1) last.double = true;
+      last.x1 = c.x;
+      last.score = Math.max(last.score, c.score);
+    } else out.push({ x0: c.x, x1: c.x, score: c.score, double: false });
   }
   return out;
 }
@@ -237,7 +241,7 @@ function chooseBarlines(cands, want, left, right) {
 // to the lower staff's top line. Returns the groups if there are exactly as many as wanted, else null.
 function bySystemLine(gray, w, list, wanted) {
   if (list.length < wanted) return null;
-  const groups = joinedStaves(gray, w, list);
+  const groups = cleanGroups(joinedStaves(gray, w, list));
   // stray single "staves" (five even lines of text or a ledger pattern) never join anything: drop them when that
   // brings the count right
   if (groups.length > wanted) {
@@ -247,6 +251,20 @@ function bySystemLine(gray, w, list, wanted) {
   }
   return groups.length === wanted && groups.some((g) => g.length > 1) ? groups : null;
 }
+// Systems of a page have the same number of staves: a group with more than most have holds weak extra "staves"
+// (pencil writing or fingering between the staves, crossed by the system's line), which are dropped
+function cleanGroups(groups) {
+  const sizes = {};
+  for (const g of groups) if (g.length > 1) sizes[g.length] = (sizes[g.length] || 0) + 1;
+  const common = +Object.keys(sizes).sort((a, b) => sizes[b] - sizes[a] || a - b)[0] || 0;
+  if (common < 2) return groups;
+  return groups.map((g) => {
+    if (g.length <= common) return g;
+    const weakest = g.slice().sort((a, b) => a.score - b.score).slice(0, g.length - common).filter((x) => !x.strong);
+    return weakest.length === g.length - common ? g.filter((x) => !weakest.includes(x)) : g;
+  });
+}
+
 // Staves (top to bottom) in groups joined by an inked column near their left ends
 function joinedStaves(gray, w, list) {
   if (!list.length) return [];
@@ -255,11 +273,11 @@ function joinedStaves(gray, w, list) {
     const a = list[i], b = list[i + 1];
     const from = Math.round(a.bottom), to = Math.round(b.top);
     if (to <= from) return true;
-    const x0 = Math.round(Math.min(ext[i].left, ext[i + 1].left) - 2 * a.space), x1 = Math.round(Math.max(ext[i].left, ext[i + 1].left) + a.space);
+    const x0 = Math.round(Math.min(ext[i].left, ext[i + 1].left) - 2 * a.space), x1 = Math.round(Math.max(ext[i].left, ext[i + 1].left) + 2.5 * a.space);
     for (let x = Math.max(0, x0); x <= Math.min(w - 2, x1); x++) {
       let ink = 0;
       for (let y = from; y <= to; y++) if (gray[y * w + x] < DARK || gray[y * w + x + 1] < DARK) ink++;
-      if (ink >= 0.92 * (to - from + 1)) return true;
+      if (ink >= 0.88 * (to - from + 1)) return true;
     }
     return false;
   };
@@ -271,7 +289,7 @@ function joinedStaves(gray, w, list) {
   return groups;
 }
 
-export function findMeasures(gray, w, h, counts) {
+function measuresFlat(gray, w, h, counts) {
   const all = staves(staffLines(gray, w, h)); // strongest first
   const systemsWanted = counts.length;
   if (!systemsWanted) return null;
@@ -298,7 +316,7 @@ export function findMeasures(gray, w, h, counts) {
     const per = found.length / systemsWanted;
     systems = Array.from({ length: systemsWanted }, (_, s) => found.slice(s * per, s * per + per));
   }
-  findMeasures.lastStaves = systems.reduce((n, g) => n + g.length, 0);
+  measuresFlat.lastStaves = systems.reduce((n, g) => n + g.length, 0);
   const boxes = [];
   for (let s = 0; s < systemsWanted; s++) {
     const st = systems[s];
@@ -346,7 +364,7 @@ export function systemCounts(score) {
 
 // When only the number of measures on the page is known (pages given by bar numbers, from the pianist's edition):
 // find the systems from the staves' spacing, then keep the strongest barlines until the count is right.
-export function findMeasuresByCount(gray, w, h, total) {
+function byCountFlat(gray, w, h, total) {
   // real staves are several line-spaces apart: drop a weaker "staff" squeezed against a stronger one
   const found = staves(staffLines(gray, w, h));
   const all = [];
@@ -358,6 +376,15 @@ export function findMeasuresByCount(gray, w, h, total) {
   }
   all.sort((a, b) => a.top - b.top);
   if (!all.length || total <= 0) return null;
+  // Systems: first by the line joining a system's staves at their left end, when that gives systems of one size
+  // (single weak "staves" dropped); else by spacing
+  let joined = cleanGroups(joinedStaves(gray, w, all));
+  {
+    const multi = joined.filter((g) => g.length > 1);
+    if (multi.length) joined = joined.filter((g) => g.length > 1 || g[0].strong);
+    const size = joined.length ? joined[0].length : 0;
+    if (!(size > 1 && joined.every((g) => g.length === size))) joined = null;
+  }
   // staves per system: staves of a system are clearly closer together than staves of different systems
   const gaps = all.slice(1).map((st, i) => st.top - all[i].bottom);
   let per = 1;
@@ -367,12 +394,13 @@ export function findMeasuresByCount(gray, w, h, total) {
     if (Math.max(...within) < 0.8 * Math.min(...between)) { per = p; break; }
   }
   if (all.length === 2 && gaps[0] < 8 * all[0].space) per = 2; // a single piano system on the page
-  const systems = [];
-  for (let i = 0; i < all.length; i += per) {
-    const st = all.slice(i, i + per);
+  const groups = joined || [];
+  if (!joined) for (let i = 0; i < all.length; i += per) groups.push(all.slice(i, i + per));
+  const mid = (a) => a.slice().sort((p, q) => p - q)[Math.floor((a.length - 1) / 2)];
+  const systems = groups.map((st) => {
     const ext = st.map((x) => extent(gray, w, x));
-    systems.push({ staves: st, left: Math.min(...ext.map((e) => e.left)), right: Math.max(...ext.map((e) => e.right)) });
-  }
+    return { staves: st, left: mid(ext.map((e) => e.left)), right: mid(ext.map((e) => e.right)) };
+  });
   if (total < systems.length) return null;
   // How many measures in each system? Measures are of similar width, so a system's share of the page's measures
   // roughly follows its width; within that, pick the split whose barlines are clearest and most evenly spaced
@@ -420,5 +448,186 @@ export function findMeasuresByCount(gray, w, h, total) {
   return boxes;
 }
 
+// Pages scanned from a bound book (or photographed) are often curved: a staff line can rise or fall several pixels
+// across the page, which hides it from the row-by-row search for staff lines and breaks staves into pieces. So the
+// page is first straightened: in narrow vertical strips, how far the lines have moved up or down from the strip
+// next to it is measured (the rows of ink of the two strips matched up, region by region down the page), the shifts
+// are added up from the middle of the page outwards, and every column is moved back by its shift. Returns null when
+// the page is straight already.
+export function straighten(gray, w, h) {
+  const SW = Math.max(24, Math.round(w / 24)); // strip width
+  const strips = Math.floor(w / SW);
+  if (strips < 4) return null;
+  const prof = [];
+  for (let k = 0; k < strips; k++) {
+    const p = new Float32Array(h);
+    for (let y = 0; y < h; y++) {
+      let ink = 0;
+      const o = y * w + k * SW;
+      for (let x = 0; x < SW; x++) ink += 255 - gray[o + x];
+      p[y] = ink / (255 * SW);
+    }
+    prof.push(p);
+  }
+  const TH = Math.round(h / 14), STEP = Math.max(8, Math.round(TH / 3)), MAXS = 4;
+  const tiles = [];
+  for (let yc = TH; yc + TH < h; yc += STEP) tiles.push(yc);
+  if (!tiles.length) return null;
+  // shift[k][t]: how far the lines in strip k+1 sit below those in strip k, around tile t (null: no lines there)
+  const shiftBetween = (a, b, yc) => {
+    let energy = 0, mean = 0;
+    for (let y = yc - TH; y <= yc + TH; y++) mean += a[y];
+    mean /= 2 * TH + 1;
+    for (let y = yc - TH; y <= yc + TH; y++) energy += (a[y] - mean) ** 2;
+    if (energy / (2 * TH + 1) < 0.004) return null; // no staff lines around here
+    const score = [];
+    for (let s = -MAXS; s <= MAXS; s++) {
+      let c = 0;
+      for (let y = yc - TH; y <= yc + TH; y++) { const yb = y + s; if (yb >= 0 && yb < h) c += a[y] * b[yb]; }
+      score.push(c);
+    }
+    let bi = 0;
+    for (let i = 1; i < score.length; i++) if (score[i] > score[bi]) bi = i;
+    if (bi === 0 || bi === score.length - 1) return null; // at the edge of the search: not trustworthy
+    const l = score[bi - 1], c = score[bi], r = score[bi + 1];
+    const sorted = score.slice().sort((x, y) => y - x);
+    if (c <= 0 || sorted[1] > 0.995 * c) return null; // no clear best
+    const curve = l - 2 * c + r;
+    const frac = curve < 0 ? Math.max(-0.5, Math.min(0.5, (l - r) / (2 * curve))) : 0;
+    return bi - MAXS + frac;
+  };
+  const pair = [];
+  for (let k = 0; k + 1 < strips; k++) {
+    const row = tiles.map((yc) => shiftBetween(prof[k], prof[k + 1], yc));
+    // fill tiles without lines from the nearest tiles above and below that have them
+    for (let t = 0; t < row.length; t++) if (row[t] === null) {
+      let u = t - 1, d = t + 1;
+      while (u >= 0 && row[u] === null) u--;
+      while (d < row.length && row[d] === null) d++;
+      const up = u >= 0 ? row[u] : null, dn = d < row.length ? row[d] : null;
+      row[t] = up === null && dn === null ? 0 : up === null ? dn : dn === null ? up : up + ((dn - up) * (t - u)) / (d - u);
+    }
+    // a lone odd shift is noise: median of three down the strip
+    pair.push(row.map((v, t) => [row[Math.max(0, t - 1)], v, row[Math.min(row.length - 1, t + 1)]].sort((a, b) => a - b)[1]));
+  }
+  // add the shifts up from the middle strip outwards: D[k][t] = where strip k's lines sit relative to the middle
+  const mid = Math.floor(strips / 2);
+  const D = Array.from({ length: strips }, () => new Float32Array(tiles.length));
+  for (let k = mid + 1; k < strips; k++) for (let t = 0; t < tiles.length; t++) D[k][t] = D[k - 1][t] + pair[k - 1][t];
+  for (let k = mid - 1; k >= 0; k--) for (let t = 0; t < tiles.length; t++) D[k][t] = D[k + 1][t] - pair[k][t];
+  let most = 0;
+  for (const r of D) for (const v of r) most = Math.max(most, Math.abs(v));
+  if (most < 1.5) return null;
+  // shift at any (x, y): strip centers and tile centers, interpolated between them
+  const at = (x, y) => {
+    const fx = Math.max(0, Math.min(strips - 1.001, (x - SW / 2) / SW)), k = Math.floor(fx), ax = fx - k;
+    const ft = Math.max(0, Math.min(tiles.length - 1.001, (y - tiles[0]) / STEP)), t = Math.floor(ft), at_ = ft - t;
+    const k2 = Math.min(strips - 1, k + 1), t2 = Math.min(tiles.length - 1, t + 1);
+    return (1 - ax) * ((1 - at_) * D[k][t] + at_ * D[k][t2]) + ax * ((1 - at_) * D[k2][t] + at_ * D[k2][t2]);
+  };
+  const out = new Uint8Array(w * h).fill(255);
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      const ys = y + at(x, y), y0 = Math.floor(ys), f = ys - y0;
+      if (y0 < 0 || y0 + 1 >= h) continue;
+      out[y * w + x] = (1 - f) * gray[y0 * w + x] + f * gray[(y0 + 1) * w + x];
+    }
+  }
+  return { gray: out, shift: at, most };
+}
+
+// boxes found on the straightened page, back on the page as it is (the box grows to cover the curve)
+function unstraighten(boxes, s, w, h) {
+  if (!boxes || !s) return boxes;
+  return boxes.map((b) => {
+    let y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i <= 4; i++) {
+      const x = (b.x0 + ((b.x1 - b.x0) * i) / 4) * w;
+      y0 = Math.min(y0, b.y0 * h + s.shift(x, b.y0 * h));
+      y1 = Math.max(y1, b.y1 * h + s.shift(x, b.y1 * h));
+    }
+    return { ...b, y0: Math.max(0, y0 / h), y1: Math.min(1, y1 / h) };
+  });
+}
+
+export function findMeasures(gray, w, h, counts) {
+  const s = straighten(gray, w, h);
+  return unstraighten(measuresFlat(s ? s.gray : gray, w, h, counts), s, w, h);
+}
+
+export function findMeasuresByCount(gray, w, h, total) {
+  const s = straighten(gray, w, h);
+  return unstraighten(byCountFlat(s ? s.gray : gray, w, h, total), s, w, h);
+}
+
+// The systems on a page (grouped by the line joining their staves, else by spacing), for reading the bar numbers
+// printed at their start: [{ top, bottom, left, right, space }] in pixels of the page as it is, top to bottom
+export function systemsOnPage(gray, w, h) {
+  const s = straighten(gray, w, h);
+  const g = s ? s.gray : gray;
+  const found = staves(staffLines(g, w, h));
+  const all = [];
+  for (const st of found) {
+    if (all.some((k) => st.top < k.bottom + 3 * k.space && st.bottom > k.top - 3 * k.space)) continue;
+    const e = extent(g, w, st);
+    if (!(e.right - e.left >= 0.12 * w)) continue;
+    all.push(st);
+  }
+  all.sort((a, b) => a.top - b.top);
+  if (!all.length) return [];
+  let groups = cleanGroups(joinedStaves(g, w, all));
+  if (groups.some((x) => x.length > 1)) groups = groups.filter((x) => x.length > 1 || x[0].strong);
+  return groups.map((st) => {
+    const ext = st.map((x) => extent(g, w, x));
+    const left = Math.min(...ext.map((e) => e.left)), right = Math.max(...ext.map((e) => e.right));
+    const top = st[0].top, bottom = st[st.length - 1].bottom;
+    const back = (x, y) => y + (s ? s.shift(x, y) : 0);
+    // measures counted from the barlines that cross every staff (a guess: a barline can be missed or a double bar
+    // or a repeat sign can look like one)
+    const sp = st[0].space;
+    const mid = (a) => a.slice().sort((p, q) => p - q)[Math.floor((a.length - 1) / 2)];
+    const sys = { staves: st, left: mid(ext.map((e) => e.left)), right: mid(ext.map((e) => e.right)) };
+    const all = barlines(g, w, sys).filter((b) => b.score >= (st.length > 1 ? 1.4 : 0.92));
+    const inner = all.filter((b) => b.x0 > sys.left + 4 * sp && b.x1 < sys.right - 2 * sp);
+    // double bars: which bar of the system ends at each (counted from 0), the last bar when it ends the system
+    const doubles = [];
+    inner.forEach((b, j) => { if (b.double) doubles.push(j); });
+    const end = all.find((b) => b.x1 >= sys.right - 2 * sp);
+    if (end && end.double) doubles.push(inner.length);
+    return { top: back(left, top), bottom: back(left, bottom), left, right, space: sp, staves: st.length, bars: inner.length + 1, doubles };
+  });
+}
+
+// Bars where some staves hold nothing but a rest (in a concerto's two-piano score, the soloist's staves while the
+// orchestra plays): for each measure box, how much ink each staff of its system has besides its five lines, from
+// the clef and key signature on. Returns per box an array (per staff, top to bottom) of ink shares; a bar of rest
+// has almost none (a whole-bar rest is a small block), a bar with notes has several percent.
+export function staffInkInBoxes(gray, w, h, boxes) {
+  const s = straighten(gray, w, h);
+  const g = s ? s.gray : gray;
+  const found = staves(staffLines(g, w, h)).filter((st) => st.strong).sort((a, b) => a.top - b.top);
+  return boxes.map((b) => {
+    const x0 = b.x0 * w, x1 = b.x1 * w;
+    const xm = (x0 + x1) / 2;
+    // the box on the straightened page (its middle is enough: a box spans a little of the curve)
+    const back = (y) => y - (s ? s.shift(xm, y) : 0);
+    const y0 = back(b.y0 * h), y1 = back(b.y1 * h);
+    const mine = found.filter((st) => st.top >= y0 - st.space && st.bottom <= y1 + st.space);
+    return mine.map((st) => {
+      const sp = st.space;
+      const lineRows = new Set();
+      for (const yl of st.lines) for (let d = -1; d <= 1; d++) lineRows.add(Math.round(yl) + d);
+      const ya = Math.max(0, Math.round(st.top - 0.6 * sp)), yb = Math.min(h - 1, Math.round(st.bottom + 0.6 * sp));
+      const xa = Math.max(0, Math.round(x0 + 1.2 * sp)), xb = Math.min(w - 1, Math.round(x1 - 2.5 * sp)); // (a clef change sits just before the barline)
+      let dark = 0, n = 0;
+      for (let y = ya; y <= yb; y++) {
+        if (lineRows.has(y)) continue;
+        for (let x = xa; x <= xb; x++) { n++; if (g[y * w + x] < DARK) dark++; }
+      }
+      return n ? dark / n : 0;
+    });
+  });
+}
+
 // for tests and troubleshooting
-export const __test = { staffLines, staves, extent, bySystemLine, joinedStaves };
+export const __test = { staffLines, staves, extent, bySystemLine, joinedStaves, straighten, barlines };

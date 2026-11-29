@@ -13,7 +13,7 @@ import { LibraryUI } from "./library.js";
 import { Metronome, TempoLadder, tempoName } from "./metronome.js";
 import { PageEditor, remapMarks } from "./pages.js";
 import { pairFiles } from "./importer.js";
-import { Reader, readingText, readingShare } from "./reader.js";
+import { Reader, readingText, readingShare, readNumbers } from "./reader.js";
 import { troubleSpots, troubleText } from "./engine/trouble.js";
 import { synthesize } from "./engine/synth.js";
 import { renderJournal } from "./journal.js";
@@ -21,7 +21,8 @@ import { makeBackup, restoreBackup, shareFile, wavFile, markedPdf } from "./shar
 import { expectedNotes, checkNotes, noteName } from "./engine/notecheck.js";
 import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers } from "./engine/score.js";
 import { scoreSection } from "./engine/scorelesson.js";
-import { findMeasures, findMeasuresByCount, systemCounts } from "./engine/layout.js";
+import { findMeasures, findMeasuresByCount, systemCounts, systemsOnPage, staffInkInBoxes } from "./engine/layout.js";
+import { solveBarNumbers, barMap, printedToReading, readingToPrinted } from "./engine/barnumbers.js";
 import { MeasureMarker } from "./engine/marker.js";
 import { PracticeLog, busiestPassages } from "./engine/practice.js";
 import { Recorder } from "./engine/recorder.js";
@@ -622,10 +623,11 @@ window.pageTurner = {
   get page() { return state.page; },
   turns: turnLog,
   // the measure boxes on the page on screen (page fractions), for tests
-  layoutOnPage: () => { const sec = scoreSectionOf(); return sec && sec.layout ? sec.layout.filter((b) => b && b.page === state.page) : []; },
+  layoutOnPage: () => { const sec = scoreSectionOf(); return sec && sec.layout ? sec.layout.map((b, i) => b && b.page === state.page ? { ...b, n: sec.barInfo && sec.barInfo[i] ? sec.barInfo[i].number : "", rest: !!(sec.rests && sec.rests[i]) } : null).filter(Boolean) : []; },
   get view() { return { ...view, twoUp: isTwoUp(), shown: shown.map((e) => e.page) }; },
   get locked() { return locked; },
   showTour: () => showTour(),
+  barNumbers: () => pageBarNumbers(state.key), // the bar numbers printed on the open piece's pages, for tests
   get settings() { return { ...settings }; },
   set noteCheckLimit(s) { noteCheckLimit = s; },
   get notecheck() { return lastReport && lastReport.notecheck ? { checked: lastReport.notecheck.checked, missed: lastReport.notecheck.missed, wrong: lastReport.notecheck.wrong } : null; },
@@ -653,10 +655,38 @@ function onFrame(frame) {
       practice.record(frame, sure ? follower.position : -1, follower.moves || 0);
       if (loop) loopFrame(frame, sure);
     }
+    restTurn(frame);
     if (frame.index % 5 === 0) updateModebar(st);
     if (frame.index % 5 === 0 && !(follower.lesson.layout)) halfTurnByTime();
     if (frame.index % 2 === 0) drawMarker();
   }
+}
+
+// The pianist's part rests from where they are to the end of the page (the orchestra plays on, in a concerto): the
+// music they'll play next is on the next page, so turn once they have stopped, instead of waiting for music in the
+// sheet music (the orchestra's, in a solo edition) they won't play. Bars of rest are seen on the page itself
+// (addScore: their staves hold no notes). A bar of slack either way, for sheet music numbered a little differently.
+let restQuiet = 0, restTurned = 0;
+function restTurn(frame) {
+  restQuiet = frame.sounding ? 0 : restQuiet + 1;
+  const sec = follower.lesson.layout ? scoreSectionOf() : null;
+  if (!sec || !sec.rests || !sec.layout || follower.status !== "following" || restTurned === state.page) return;
+  if (restQuiet < 0.6 * FRAME_RATE || state.page >= state.count || isTwoUp() || view.half) return;
+  const m = follower.lesson.order[follower.lesson.played[follower.position]];
+  const box = sec.layout[m];
+  if (!box || box.page !== state.page) return;
+  const later = [];
+  sec.layout.forEach((b, i) => { if (b && b.page === state.page && i > m) later.push(i); });
+  if (!later.length) return;
+  const resting = later.every((i) => sec.rests[i]) || (restQuiet >= 1.5 * FRAME_RATE && later.slice(1).length && later.slice(1).every((i) => sec.rests[i]));
+  if (!resting) return;
+  const page = state.page + 1;
+  if (page > loopEndPage()) return; // looping a passage on this page: they go back, not on
+  restTurned = state.page;
+  show(page);
+  follower.page = page;
+  turnLog.push({ page, time: lastFrameTime, how: "rest" });
+  flashMode(`Turned to page ${page}`);
 }
 
 let flash = { text: "", until: 0 };
@@ -793,6 +823,28 @@ applyBtn.addEventListener("click", () => {
   const firstPage = Math.max(1, parseInt($("startPageInput").value, 10) || 1);
   addScore(section.scoreFile, section.name, { parts, pageStarts, firstPage });
   backToMusic();
+});
+
+// Sheet music options: fill in the first bar of each page from the numbers printed on the pianist's pages
+$("barsReadBtn").addEventListener("click", async () => {
+  const key = state.key, btn = $("barsReadBtn");
+  if (!key) return;
+  btn.disabled = true;
+  const label = btn.textContent;
+  try {
+    const res = await pageBarNumbers(key, (p, n) => { btn.textContent = `Reading page ${p} of ${n}…`; });
+    if (state.key !== key) return;
+    const first = Math.max(1, parseInt($("startPageInput").value, 10) || 1);
+    const starts = [];
+    for (let p = first + 1; p <= state.count; p++) if (res.pageStarts[p]) starts.push(res.pageStarts[p]);
+    if (starts.length) { barsInput.value = starts.join(", "); toast("Filled in from your pages: check them, then Apply.", 3500); }
+    else toast("No bar numbers were found on your pages.", 3500);
+  } catch {
+    toast("Couldn't read the bar numbers (is the iPad online?).", 3500);
+  } finally {
+    btn.textContent = label;
+    btn.disabled = false;
+  }
 });
 
 // The measure being played, highlighted on the page (when the piece has sheet music)
@@ -1587,12 +1639,53 @@ async function addScore(bytes, name, options = {}) {
     let score = keepParts(full, options.parts);
     const byBars = !!(options.pageStarts && options.pageStarts.length);
     const firstPage = Math.max(1, Math.min(state.count, Math.round(options.firstPage || 1)));
-    if (byBars) score = withPageStarts(score, options.pageStarts, firstPage);
+    // with bar numbers typed or read from the pianist's pages: the numbers printed at the start of each line, when
+    // the app has read them, say how many bars each line holds and which bar each box is
+    const printed = byBars ? await loadLesson(`${state.key}|bars`).catch(() => null) : null;
+    const lines = printed && printed.pages === state.count ? printed.systems : null;
+    // ... and tie the sheet music's own bar numbers (another edition's, read by Audiveris) to the printed ones at the
+    // first and last bar and the double bars both have, so bars a few apart don't put page turns late
+    let anchors = null;
+    if (byBars && lines && printed.last) {
+      const nums = barNumbers(score);
+      const readingDoubles = score.measures.map((m, i) => (m.doubleBar ? nums[i] : 0)).filter(Boolean);
+      anchors = barMap({ printedLast: printed.last, readingLast: nums[nums.length - 1], printedDoubles: printed.doubles || [], readingDoubles, printedFirst: lines[0].start, readingFirst: nums[0] || 1 });
+    }
+    if (byBars) score = withPageStarts(score, anchors ? options.pageStarts.map((n) => printedToReading(n, anchors)) : options.pageStarts, firstPage);
     else score = shiftPages(score, firstPage);
     if (!score.measures.some((m) => m.notes.length)) throw new Error("the parts you chose have no notes.");
     // a file that never starts a new line of music (some exports leave the line breaks out) says nothing about the lines
     // on the page: find them from the picture, as with bar numbers
     const counts = byBars || !score.measures.some((m) => m.system > 1) ? {} : systemCounts(score);
+    const barNo = byBars ? barNumbers(score).map((n) => (anchors ? readingToPrinted(n, anchors) : n)) : null; // printed numbers
+    // Which staves of each line of music are the pianist's, to see the bars where their part only rests (a concerto's
+    // two-piano score: the soloist's staves while the orchestra plays). Sheet music read from this very PDF: the
+    // ticked parts' staves, in score order. From another edition: all of them when the staves match, or the top pair
+    // of a four-staff line (a two-piano score puts the soloist on top).
+    const keptIdx = options.parts && options.parts.length ? options.parts : full.parts.map((_, i) => i);
+    const keptStaves = keptIdx.reduce((n, i) => n + ((full.parts[i] && full.parts[i].staves) || 1), 0);
+    const allStaves = full.parts.reduce((n, p) => n + (p.staves || 1), 0);
+    const pianistStaves = (count) => {
+      if (!byBars && count === allStaves) {
+        const out = [];
+        let at = 0;
+        full.parts.forEach((p, i) => { for (let k = 0; k < (p.staves || 1); k++, at++) if (keptIdx.includes(i)) out.push(at); });
+        return out;
+      }
+      if (count === keptStaves) return Array.from({ length: count }, (_, k) => k);
+      if (byBars && count === 4 && keptStaves === 2) return [0, 1];
+      return null;
+    };
+    const rests = new Uint8Array(score.measures.length);
+    const markRests = (img, list) => { // list: [measure index, box]
+      if (!list.length) return;
+      const ink = staffInkInBoxes(img.gray, img.w, img.h, list.map((x) => x[1]));
+      list.forEach(([mi], k) => {
+        const mine = pianistStaves(ink[k].length);
+        const wide = list[k][1].x1 - list[k][1].x0 >= 0.06; // a sliver of a box (a bar found wrongly) says nothing
+        if (wide && mine && mine.length && mine.every((st) => ink[k][st] < 0.015)) rests[mi] = 1;
+      });
+    };
     // (the file's own page numbers, moved to where the music starts in the PDF)
     const layout = new Array(score.measures.length).fill(null);
     for (let page = 1; page <= Math.min(score.pages, state.count); page++) {
@@ -1602,20 +1695,38 @@ async function addScore(bytes, name, options = {}) {
       await breathe();
       const img = await pageImage(page);
       let boxes = counts[page] ? findMeasures(img.gray, img.w, img.h, counts[page]) : null;
+      // printed bar numbers: boxes for this page's printed bars, each measure in the box of its own bar number
+      const onPage = lines ? lines.filter((l) => l.page === page) : [];
+      if (!boxes && onPage.length) {
+        const after = lines.find((l) => l.page > page);
+        const per = onPage.map((l, i) => (i + 1 < onPage.length ? onPage[i + 1].start : after ? after.start : l.start + Math.max(1, l.bars || 1)) - l.start);
+        const printedBoxes = per.every((n) => n >= 1 && n <= 30) ? findMeasures(img.gray, img.w, img.h, per) : null;
+        if (printedBoxes) {
+          const first = onPage[0].start;
+          here.forEach((mi) => {
+            const b = printedBoxes[barNo[mi] - first];
+            if (b) layout[mi] = { page, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 };
+          });
+          if (here.some((mi) => layout[mi])) { markRests(img, here.filter((mi) => layout[mi]).map((mi) => [mi, layout[mi]])); continue; }
+        }
+      }
       if (!boxes) boxes = findMeasuresByCount(img.gray, img.w, img.h, here.length);
       if (!boxes) continue;
       here.forEach((mi, k) => { if (boxes[k]) layout[mi] = { page, x0: boxes[k].x0, y0: boxes[k].y0, x1: boxes[k].x1, y1: boxes[k].y1 }; });
+      markRests(img, here.filter((mi) => layout[mi]).map((mi) => [mi, layout[mi]]));
     }
     setStatus("Learning how the music sounds…");
     await breathe();
     const section = scoreSection(score);
     Object.assign(section, {
-      layout, measures: score.measures.length, pages: score.pages, name,
+      layout, rests, measures: score.measures.length, pages: score.pages, name,
       order: Int16Array.from(playOrder(score)), // played-order index -> measure, for the highlight
       scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage },
+      barAnchors: anchors,
       layoutVersion: LAYOUT_VERSION,
       partList: full.parts.map((p) => ({ name: p.name, staves: p.staves, notes: p.notes })),
-      barInfo: score.measures.map((m) => ({ number: m.number, quarters: m.quarters, tempo: m.tempo })),
+      // bar numbers as printed on the pianist's pages (they differ from another edition's)
+      barInfo: score.measures.map((m, i) => ({ number: anchors ? String(barNo[i]) : m.number, quarters: m.quarters, tempo: m.tempo })),
     });
     // replace any earlier sheet music; taught sections stay (they're used where they fit better)
     state.lesson = { version: 2, sections: [section, ...sectionsOf(state.lesson).filter((s) => !s.fromScore)] };
@@ -1786,7 +1897,7 @@ function showSetlistChip() {
     // the setlist's name gives way (ellipsis) before the count, so "2/5" always shows
     const chipName = document.createElement("span"), chipCount = document.createElement("span");
     chipName.className = "chip-name"; chipName.textContent = setlist.list.name;
-    chipCount.className = "chip-count"; chipCount.textContent = `${setlist.index + 1}/${setlist.list.items.length}`;
+    chipCount.className = "chip-count"; chipCount.textContent = ` · ${setlist.index + 1}/${setlist.list.items.length}`;
     $("setlistText").replaceChildren(chipName, chipCount);
     $("setlistChip").title = `${setlist.list.name} · ${setlist.index + 1} of ${setlist.list.items.length}`;
     const next = setlist.list.items[setlist.index + 1];
@@ -2537,7 +2648,7 @@ async function openBarsAsk(key, r) {
   let score;
   try { score = readScore(r.bytes); } catch { toast("The reader sent back sheet music the app couldn't use.", 4000); return; }
   const bars = barNumbers(score), M = bars.length, P = state.count;
-  $("barsAskText").textContent = `The cleaner copy has ${plural(r.other.pages, "page")}, yours has ${P}, so its bars fall on different pages. Type the bar number printed at the start of each of your pages (the first bar on the page). The boxes are filled with a guess.`;
+  $("barsAskText").textContent = `The cleaner copy has ${plural(r.other.pages, "page")}, yours has ${P}, so its bars fall on different pages. Each box is the first bar of one of your pages: the app reads the numbers printed on your pages for you. Check a few against the pictures, and change any that are wrong.`;
   const grid = $("barsGrid");
   grid.textContent = "";
   const inputs = [];
@@ -2564,6 +2675,25 @@ async function openBarsAsk(key, r) {
   const ask = $("barsAsk");
   ask.hidden = false;
   (inputs[1] || $("barsOk")).focus();
+  // the bar numbers printed on the pianist's pages, read for them (the boxes they haven't changed are filled in)
+  const note = $("barsReadNote");
+  for (const input of inputs) input.addEventListener("input", () => { input.dataset.edited = "1"; }, { once: true });
+  note.hidden = false;
+  note.textContent = "Reading the bar numbers printed on your pages…";
+  pageBarNumbers(key, (p, n) => { note.textContent = `Reading the bar numbers printed on your pages… page ${p} of ${n}`; })
+    .then((res) => {
+      if (ask.hidden || state.key !== key) return;
+      let filled = 0;
+      inputs.forEach((input, i) => {
+        const n = res.pageStarts[i + 1];
+        if (i === 0 || input.dataset.edited || !n) return;
+        input.value = String(n);
+        input.classList.add("read");
+        filled++;
+      });
+      note.textContent = filled ? `Filled in from the bar numbers printed on your pages. Check a few against the pictures.` : "No bar numbers were found on your pages: type them, or keep the guesses.";
+    })
+    .catch(() => { if (!ask.hidden) note.textContent = "Couldn't read the bar numbers on your pages (is the iPad online?). Type them, or keep the guesses."; });
   $("barsLater").onclick = () => { ask.hidden = true; };
   $("barsOk").onclick = async () => {
     const starts = inputs.slice(1).map((i) => parseInt(i.value, 10)).filter((x) => Number.isFinite(x) && x > 0);
@@ -2578,6 +2708,78 @@ async function openBarsAsk(key, r) {
     toast("Matched: tap Follow and play. (The bar numbers are under Sheet music options if you need to change them.)", 5000);
   };
 }
+/* ---------- The bar numbers printed on the pianist's pages ---------- */
+// Read once per piece and kept as `<key>|bars`: { pages, systems: [{ page, start, sure, bars }], pageStarts }. The
+// app finds the lines of music on each page, cuts out the corner above where each line starts (where editions print
+// the bar number), and the reading server reads the digits; engine/barnumbers.js puts them together with the barline
+// counts into one number per line.
+let barsReading = null; // { key, promise }
+async function pageBarNumbers(key, onProgress) {
+  const kept = await loadLesson(`${key}|bars`).catch(() => null);
+  if (kept && kept.pages === state.count) return kept;
+  if (barsReading && barsReading.key === key) return barsReading.promise;
+  const promise = (async () => {
+    const systems = [], crops = [];
+    for (let p = 1; p <= state.count; p++) {
+      if (state.key !== key) throw new Error("another piece was opened");
+      if (onProgress) onProgress(p, state.count);
+      const img = await pageImage(p);
+      for (const sys of systemsOnPage(img.gray, img.w, img.h)) {
+        systems.push({ page: p, bars: sys.bars, doubles: sys.doubles || [] });
+        crops.push(numberCorner(img, sys));
+      }
+      await breathe();
+    }
+    if (!systems.length) throw new Error("no lines of music were found on the pages");
+    const texts = await readNumbers(crops);
+    systems.forEach((sys, i) => { sys.text = texts[i] || ""; });
+    const solved = solveBarNumbers(systems);
+    // bars that end at a double bar (where sections end), and the last bar: landmarks for matching another edition
+    const doubles = [];
+    systems.forEach((sys, i) => { for (const j of sys.doubles) doubles.push(solved.starts[i] + j); });
+    const lastSys = systems.length - 1;
+    const out = {
+      version: 1, pages: state.count, pageStarts: solved.pageStarts, doubles,
+      last: solved.starts[lastSys] + Math.max(1, systems[lastSys].bars || 1) - 1,
+      systems: systems.map((sys, i) => ({ page: sys.page, start: solved.starts[i], printed: solved.printed[i], sure: solved.sure[i], bars: sys.bars, text: sys.text })),
+    };
+    if (state.key === key) await saveLesson(`${key}|bars`, out);
+    return out;
+  })();
+  barsReading = { key, promise };
+  try { return await promise; } finally { if (barsReading && barsReading.promise === promise) barsReading = null; }
+}
+// the corner above where a line of music starts, enlarged and in black and white, as a PNG for the reader
+function numberCorner(img, sys) {
+  const sp = sys.space, S = 3;
+  const x0 = Math.max(0, Math.round(sys.left - 4 * sp)), x1 = Math.min(img.w, Math.round(sys.left + 9 * sp));
+  const y0 = Math.max(0, Math.round(sys.top - 5 * sp)), y1 = Math.max(y0 + 1, Math.round(sys.top - 0.3 * sp));
+  const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), pad = 20;
+  const src = document.createElement("canvas");
+  src.width = w; src.height = h;
+  const sctx = src.getContext("2d");
+  const id = sctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = img.gray[(y0 + y) * img.w + x0 + x], o = 4 * (y * w + x);
+    id.data[o] = id.data[o + 1] = id.data[o + 2] = v; id.data[o + 3] = 255;
+  }
+  sctx.putImageData(id, 0, 0);
+  const big = document.createElement("canvas");
+  big.width = w * S + 2 * pad; big.height = h * S + 2 * pad;
+  const ctx = big.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, big.width, big.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, pad, pad, w * S, h * S);
+  const px = ctx.getImageData(0, 0, big.width, big.height);
+  for (let i = 0; i < px.data.length; i += 4) { const v = px.data[i] < 150 ? 0 : 255; px.data[i] = px.data[i + 1] = px.data[i + 2] = v; }
+  ctx.putImageData(px, 0, 0);
+  const url = big.toDataURL("image/png");
+  src.width = src.height = big.width = big.height = 0;
+  return url.replace(/^data:image\/png;base64,/, "");
+}
+
 // the top-left part of a page, where the system's first bar number is printed
 async function drawCorner(n, canvas) {
   const page = await state.pdf.getPage(n);
@@ -2617,6 +2819,8 @@ async function readCleanerCopy(file) {
   const old = reader.of(key);
   if (old && old.state === "failed") reader.forget(key);
   await offerReading([{ key, name, bytes, other: { name: file.name, pages } }]);
+  // meanwhile, read the bar numbers printed on the pianist's own pages, for matching the bars to them later
+  if (pages !== state.count) pageBarNumbers(key).catch(() => {});
 }
 
 // The Read the music button is also the reading's progress: once tapped it can't be tapped again, and shows how the
@@ -3160,12 +3364,15 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // How the bar boxes are found on the pages. Raise it when that improves: a piece whose boxes were found by an older
 // version gets them found again (with its sheet music and options) the next time it's opened.
 // 2 (0.6.0.3): hole punches and stamps in the margin, tilted scans, staves grouped by the line joining them.
-const LAYOUT_VERSION = 2;
+const LAYOUT_VERSION = 3; // 3 (1.0.1): curved scans straightened, systems by their joining line, rest bars, printed bar numbers
 async function relayout(key) {
   const sec = scoreSectionOf();
   if (!sec || !sec.scoreFile || (sec.layoutVersion || 1) >= LAYOUT_VERSION || mode !== "idle" || state.key !== key) return;
   if (sec.name === "warm-ups.musicxml") return; // the sample is fixed by fixSample (and its layout was always right)
   try {
+    // bar numbers typed for another edition: read the numbers printed on the pages first (where each line starts)
+    if (sec.options && sec.options.pageStarts && sec.options.pageStarts.length) await pageBarNumbers(key).catch(() => null);
+    if (mode !== "idle" || state.key !== key) return;
     await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true });
     if (state.key === key) toast("Improved where the bars are on the pages", 2200);
   } catch { /* stays as it was */ }

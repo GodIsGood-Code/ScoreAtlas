@@ -47,7 +47,7 @@ export function readScore(input) {
   const measures = Array.from({ length: count }, () => ({
     number: "", page: 1, system: 1, width: 0, quarters: 0, notes: [], tempo: 0,
     forward: false, backward: false, times: 2, ending: null, segno: false, coda: false,
-    dacapo: false, dalsegno: false, tocoda: false, fine: false, alFine: false, finalBar: false,
+    dacapo: false, dalsegno: false, tocoda: false, fine: false, alFine: false, finalBar: false, doubleBar: false,
   }));
   let stavesPerSystem = 0;
 
@@ -122,6 +122,11 @@ export function readScore(input) {
           case "barline": {
             const style = textOf(el, "bar-style");
             if (style === "light-heavy" || style === "light-light") m.finalBar = true;
+            // a double bar ends a section: at the right of this measure, or at the left of the next one
+            if (/^(light-light|light-heavy|heavy-light|heavy-heavy)$/.test(style)) {
+              if (el.attrs.location === "left" && mi > 0) measures[mi - 1].doubleBar = true;
+              else m.doubleBar = true;
+            }
             const rep = child(el, "repeat");
             if (rep && rep.attrs.direction === "forward") m.forward = true;
             if (rep && rep.attrs.direction === "backward") {

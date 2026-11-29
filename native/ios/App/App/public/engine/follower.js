@@ -48,7 +48,8 @@ export const FOLLOW_SETTINGS = {
   // Sections learned from sheet music match real playing less closely than a taught playthrough (no pedal,
   // dynamics or timing in the written notes): real playing fits at about 0.35–0.6 of the background there,
   // random playing at about 0.65–0.9. The same checks, with these limits:
-  score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false },
+  score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false, weakRatio: 0.76 },
+  weakVotes: 3, // a so-so match on the page showing is taken once this many lookups in a row agree (see weakOnPage)
   ambiguity: 1.12, // results within this ratio of the best count as equally good (e.g. a repeat) ...
   pageAmbiguity: 1.3, // ... and within this ratio, a copy on the page showing (or the next) still counts as the same music
   alikeMargin: 0.04, // ... or within this much of it: tiny differences between identical passages are noise
@@ -516,6 +517,22 @@ export class Follower {
     return row[best] <= this.limits(frame).goodRatio * background && row[best] <= this.cfg.goodCost ? frame : null;
   }
 
+  // The best place on the page showing, when it fits at least so-so (sections with a weakRatio only: sheet music);
+  // else null. { frame, cost }
+  weakOnPage(row, background) {
+    if (!row) return null;
+    const se = this.searcher;
+    let best = -1;
+    for (let j = 0; j < row.length; j++) {
+      const f = se.endFrame[j];
+      if (this.pageAt[f] !== this.page || !this.limits(f).weakRatio) continue;
+      if (best < 0 || row[j] < row[best]) best = j;
+    }
+    if (best < 0) return null;
+    const frame = se.endFrame[best];
+    return row[best] <= this.limits(frame).weakRatio * background ? { frame, cost: row[best] } : null;
+  }
+
   enoughToLookUp() {
     let sounding = 0;
     for (const f of this.recent) if (f.sounding) sounding++;
@@ -552,7 +569,20 @@ export class Follower {
         if (agrees) { this.moveTo(near); return; }
       } else this.nearVote = null;
     }
-    if (!pick) { this.pending = null; return; }
+    // Sheet music read from a scan can fit real playing only so-so everywhere (misread rhythms, a different edition):
+    // then nothing passes as good, and following would never start. The page the pianist is looking at is a strong
+    // hint, though: the best place on it is taken once several lookups in a row agree on it, moving on with the
+    // playing (random playing or talking doesn't move through the music like that).
+    if (!pick) {
+      const weak = this.lastSearch ? this.weakOnPage(this.lastSearch.row, this.lastSearch.background) : null;
+      const wv = this.weakVote;
+      const agrees = weak && wv && Math.abs(weak.frame - (wv.frame + (this.clock - wv.clock))) <= this.frames.jump;
+      this.weakVote = weak ? { frame: weak.frame, clock: this.clock, count: agrees ? wv.count + 1 : 1 } : null;
+      this.pending = null;
+      if (this.weakVote && this.weakVote.count >= this.cfg.weakVotes) { this.weakVote = null; this.moveTo(weak.frame); }
+      return;
+    }
+    this.weakVote = null;
     {
       const lookup = this.lastSearch;
       const stay = lookup ? this.leavesAnchor(pick, lookup.row, lookup.background) : null;
