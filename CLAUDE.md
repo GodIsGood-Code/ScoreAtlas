@@ -72,6 +72,10 @@ Team into it, and their local copy then conflicts with our changes when they pul
   `tests/barnumbers-unit.js`, `tests/barnumbers-app.cjs` (Warm-ups read in the browser through a local reader, Read
   them from my pages), reader-app (the card fills from the scan's numbers, within 2 bars), reader-server (numbers).
   Privacy, support and open-source pages and the About line mention the corner pictures. Version 1.0.1, iPad build 11.
+  **Reading disclaimer** (owner, before the App Store upload): a quiet `.caveat` box (info icon, `--well` background)
+  "Reading isn't perfect yet … We're working on making it better" in the Read the music card and in the Piece panel
+  (`#readCaveat`) for sheet music the reader made (`readByApp` on the section, kept when the same file is added again),
+  plus a line in Help → When the music can't be read.
 - **1.0, build 10 (long names):** the owner's long piece title ("Ethan Piano Concerto-Konzert I") with "Reading the
   cleaner copy: page 1 of 21…" ran into Rename/Remove in the library (the actions were pulled up with a negative
   margin). Library cards now keep room for the actions under the words (`.lib-open` padding-bottom, actions absolute

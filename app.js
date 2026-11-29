@@ -773,9 +773,14 @@ function updateLessonInfo() {
   $("turnNote").textContent = ready
     ? "Tap Follow and play: the pages turn by themselves, from wherever you start. Sheet music options: the parts you play, the page the music starts on, and bar numbers for another edition."
     : "Reading takes a minute or two, and the PDF is deleted from the reader right after. A cleaner copy (a sharper scan, or a clean edition such as one from IMSLP) can be read in its place while your own pages stay on screen. Have a MusicXML file? Add it. Or Teach: play the piece once, turning pages yourself.";
+  // sheet music the reader made: say plainly that reading can be wrong in places
+  $("readCaveat").hidden = !(ready && fromScore && fromScore.readByApp);
   showScoreOptions(fromScore);
   updateReading();
 }
+
+// whether this sheet music came from the reader: the same file added again (options changed, or bar boxes redone)
+function sec0ReadByApp(bytes) { const sec = scoreSectionOf(); return !!(sec && sec.readByApp && sec.scoreFile === bytes); }
 
 // Sheet music options: which parts the pianist plays, and the first bar of each page of their own edition
 function showScoreOptions(section) {
@@ -1723,6 +1728,7 @@ async function addScore(bytes, name, options = {}) {
       order: Int16Array.from(playOrder(score)), // played-order index -> measure, for the highlight
       scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage },
       barAnchors: anchors,
+      readByApp: !!(options.readByApp || (options.readByApp === undefined && sec0ReadByApp(bytes))),
       layoutVersion: LAYOUT_VERSION,
       partList: full.parts.map((p) => ({ name: p.name, staves: p.staves, notes: p.notes })),
       // bar numbers as printed on the pianist's pages (they differ from another edition's)
@@ -2635,7 +2641,7 @@ async function applyRead(key) {
     return;
   }
   await forgetLesson(`${key}|read`);
-  await addScore(r.bytes, r.name, { quiet: true });
+  await addScore(r.bytes, r.name, { quiet: true, readByApp: true });
   if (state.key !== key) return;
   if (scoreSectionOf()) toast(`${r.other ? "The cleaner copy is read" : "The music is read"}: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
   else toast("The reader sent back sheet music the app couldn't use. Try Teach instead.", 5000);
@@ -2700,7 +2706,7 @@ async function openBarsAsk(key, r) {
     if (starts.length !== P - 1 || starts.some((x, i) => i && x <= starts[i - 1])) { toast("Each page needs a bar number, larger than the page before's.", 3500); return; }
     ask.hidden = true;
     if (state.key !== key) return;
-    await addScore(r.bytes, r.name, { pageStarts: starts, firstPage: 1, quiet: true });
+    await addScore(r.bytes, r.name, { pageStarts: starts, firstPage: 1, quiet: true, readByApp: true });
     if (state.key !== key || !scoreSectionOf()) return;
     await forgetLesson(`${key}|read`);
     pendingMatch = null;

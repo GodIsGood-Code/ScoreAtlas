@@ -58,6 +58,7 @@ const ORIGIN = 'http://localhost:8765';
   check('the sheet music arrives and is added', ready, await info());
   check('Follow is ready, and the button is gone', (await page.getAttribute('#followBtn', 'data-ready')) === 'true' && await page.isHidden('#readBtn') && await page.isHidden('#readStop'));
   check('the measures are found on the pages', (await page.evaluate(() => window.pageTurner.layoutOnPage().length)) >= 6);
+  check('the Piece panel says reading isn\'t perfect yet', await page.evaluate(() => !document.getElementById('readCaveat').hidden));
 
   // ---------- read from the Piece panel, then reload while it's being read ----------
   await page.evaluate(async () => {

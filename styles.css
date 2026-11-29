@@ -719,3 +719,10 @@ a.btn { text-decoration: none; }
 /* bar numbers read from the pianist's pages (the Match the bars card) */
 .bars-read { margin: 0 0 8px; color: var(--brass-strong); font-weight: 700; }
 .bars-row input.read { border-color: var(--brass); background: var(--brass-wash); }
+
+/* "Reading isn't perfect yet": a quiet note where the reader's results are offered or used */
+.caveat { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; margin: 4px 0; padding: 10px 12px; border-radius: 12px; background: var(--well); border: 1px solid var(--line); color: var(--ink); }
+.caveat .i { width: 20px; height: 20px; color: var(--brass-strong); margin-top: 1px; }
+.caveat p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.caveat b { color: var(--ink); font-weight: 700; }
+.read-ask .caveat p { font-size: 14px; }

@@ -33,6 +33,7 @@
     <symbol id="i-metro" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M12 15l5-8"/><path d="M7.5 15h9"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3.5h10v17l-5-4-5 4z"/></symbol>
     <symbol id="i-practice" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" /></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><path d="M10 12l1.5 1.5L14.5 10.5"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
     <symbol id="i-pages" viewBox="0 0 24 24"><rect x="7" y="3" width="12" height="15" rx="1.5"/><path d="M5 6.5V19.5A1.5 1.5 0 0 0 6.5 21H16"/></symbol>
@@ -357,7 +358,7 @@
         </ul>
       </details>
       <details id="readHelp"><summary>When the music can't be read</summary>
-        <p>When a reading fails, the Piece panel says why. What each reason means, and what helps:</p>
+        <p>Reading isn't perfect yet: even when it works, the reader can misread some notes or bars, and following can slip in those places. We're working on making it better. When a reading fails, the Piece panel says why. What each reason means, and what helps:</p>
         <dl class="help-reasons">
           <dt>"No staff lines found on page …"</dt>
           <dd>That page has no music the reader can see: a cover, a title page, a page of words or a photo, or a scan so faint the lines vanish. Take non-music pages out (Piece → <b>Edit pages</b>), then tap Try again. For a faint scan, scan it again darker.</dd>
@@ -440,6 +441,7 @@
       <div class="tour-card read-ask">
         <h2 id="readAskTitle">Read the music?</h2>
         <p id="readAskText"></p>
+        <div class="caveat"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><p><b>Reading isn't perfect yet.</b> The reader can misread notes or bars, especially on older or blurry scans, and following can slip where it does. We're working on making it better. If a piece follows poorly, a cleaner copy or Teach is the way around it.</p></div>
         <p class="note">The PDF goes to ScoreAtlas's own reader (Audiveris, on atlas619.com) over a secure connection. It's used only to read the notes, deleted as soon as they're read, and never shared. No account, no name.</p>
         <label class="check"><input type="checkbox" id="readAlways"> Always read PDFs I add without sheet music</label>
         <div class="actions"><button id="readNo" class="btn" type="button">Not now</button><button id="readYes" class="btn primary" type="button">Read the music</button></div>
@@ -507,6 +509,7 @@
           <input id="scoreInput" type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
           <input id="cleanInput" type="file" accept="application/pdf,.pdf" hidden>
         </div>
+        <div class="caveat" id="readCaveat" hidden><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><p>These notes were read from a PDF by ScoreAtlas. <b>Reading isn't perfect yet</b>, so following can slip where a note or bar was misread. We're working on it. Following poorly? Try a cleaner copy, or Teach.</p></div>
         <p class="note" id="turnNote">Reading takes a minute or two, and the PDF is deleted from the reader right after. A cleaner copy (a sharper scan, or a clean edition such as one from IMSLP) can be read in its place: you keep your own pages on screen. Have a MusicXML file? Add it. Or Teach: play the piece once, turning pages yourself.</p>
         <details class="score-opts" id="scoreOpts" hidden>
           <summary>Sheet music options</summary>
