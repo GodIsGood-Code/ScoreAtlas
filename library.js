@@ -96,9 +96,11 @@ export class LibraryUI {
       const thumb = this.el("div", "lib-thumb");
       if (p.thumb) { const img = this.el("img"); img.src = p.thumb; img.alt = ""; thumb.append(img); }
       const info = this.el("div", "lib-info");
-      info.append(this.el("b", "lib-name", p.name), this.el("span", "lib-meta", `${p.pages} page${p.pages === 1 ? "" : "s"} · opened ${ago(p.opened || p.added)}`));
+      const nameEl = this.el("b", "lib-name", p.name);
+      nameEl.title = p.name; // very long names are cut after three lines
+      info.append(nameEl, this.el("span", "lib-meta", `${p.pages} page${p.pages === 1 ? "" : "s"} · opened ${ago(p.opened || p.added)}`));
       const r = this.reading && this.reading(p.key);
-      if (r) info.append(this.el("span", `lib-reading${r.failed ? " failed" : ""}`, r.text));
+      if (r) { const st = this.el("span", `lib-reading${r.failed ? " failed" : ""}`, r.text); st.title = r.text; info.append(st); }
       const actions = this.el("div", "lib-actions");
       actions.append(
         this.button("Rename", "", async () => {

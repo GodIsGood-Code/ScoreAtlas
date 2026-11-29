@@ -21,6 +21,16 @@ Team into it, and their local copy then conflicts with our changes when they pul
 
 ## Status
 
+- **1.0, build 10 (long names):** the owner's long piece title ("Ethan Piano Concerto-Konzert I") with "Reading the
+  cleaner copy: page 1 of 21…" ran into Rename/Remove in the library (the actions were pulled up with a negative
+  margin). Library cards now keep room for the actions under the words (`.lib-open` padding-bottom, actions absolute
+  at the bottom), names and statuses are clamped to three lines (full text in `title`), Rename hides while "Tap again
+  to remove" asks; the setlist chip keeps its count ("2/5") while the name gives way; setlist rows wrap; bookmarks
+  wrap; replay/hear titles ellipsize; names without spaces wrap anywhere (eyebrows, titles, lesson info, toasts); on
+  narrow screens the menus sit under the top bar across the screen (`--rail-bottom`, set from the rail's size).
+  `tests/long-text.cjs` opens 25 screens with very long names and messages at iPad portrait, landscape, iPad mini and
+  phone sizes and fails on text overlapping text or buttons, cut off without an ellipsis, spilling out of its box or
+  off the screen. Still version 1.0 (not yet uploaded when fixed); iPad build 10.
 - **1.0 (App Store launch, 2026-11-29):** the owner tests 0.6.1 and submits today (following will keep improving in
   later releases). Version 1.0 in Settings → About and Info.plist (build 9). Checked live first: reader version 4,
   Count on Me read through api.atlas619.com in 192 s (6 pages, the Audiveris patch works), site and support guide up.
@@ -568,6 +578,8 @@ Steps are numbered across phases, in order. Work through them in that order unle
     redraw, one-finger pan without a turn, a turn keeps the zoom from the top, Whole page) and kept takes (keep after a
     session with the fake microphone, rename, play after a reload with the highlight, share as WAV, delete).
   - `AXE=…/axe.min.js NODE_PATH="$(npm root -g)" node tests/a11y.cjs`: accessibility (WCAG 2.1 AA) on the main screens.
+  - `NODE_PATH="$(npm root -g)" node tests/long-text.cjs [--shots]`: long names and messages on every screen at four sizes
+    (overlaps, cut-off text, text off the screen); run it after any UI change. Screenshots in tests/output/long-text/.
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
   - `node tests/reader-server.mjs`: the reading server with a stand-in Audiveris (`tests/fake-audiveris.sh`): CORS,
     reading with progress, the file, deletion, not a PDF, page limit, failure, queue, daily limit (`REAL=1

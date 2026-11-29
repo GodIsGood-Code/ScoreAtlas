@@ -608,6 +608,14 @@ function stopMode(quiet = false) {
 // For automated tests and troubleshooting: the audio clock, and every page turn with its time
 let lastFrameTime = 0;
 const turnLog = [];
+// the top bar's height, for menus that sit under it on narrow screens (the bar wraps onto two rows there)
+{
+  const rail = document.querySelector(".rail");
+  const railBottom = () => document.documentElement.style.setProperty("--rail-bottom", `${Math.round(rail.getBoundingClientRect().bottom)}px`);
+  if (rail && window.ResizeObserver) new ResizeObserver(railBottom).observe(rail);
+  if (rail) railBottom();
+}
+
 window.pageTurner = {
   get audioTime() { return lastFrameTime; },
   get mode() { return mode; },
@@ -1775,7 +1783,12 @@ function showSetlistChip() {
   chip.hidden = !setlist;
   document.body.classList.toggle("in-setlist", !!setlist);
   if (setlist) {
-    $("setlistText").textContent = `${setlist.list.name} · ${setlist.index + 1}/${setlist.list.items.length}`;
+    // the setlist's name gives way (ellipsis) before the count, so "2/5" always shows
+    const chipName = document.createElement("span"), chipCount = document.createElement("span");
+    chipName.className = "chip-name"; chipName.textContent = setlist.list.name;
+    chipCount.className = "chip-count"; chipCount.textContent = `${setlist.index + 1}/${setlist.list.items.length}`;
+    $("setlistText").replaceChildren(chipName, chipCount);
+    $("setlistChip").title = `${setlist.list.name} · ${setlist.index + 1} of ${setlist.list.items.length}`;
     const next = setlist.list.items[setlist.index + 1];
     chip.title = next ? `Next: ${library.name(next)}` : "Last piece";
   }

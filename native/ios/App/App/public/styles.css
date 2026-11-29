@@ -677,3 +677,41 @@ a.btn { text-decoration: none; }
 .ready-chip.ready { background: var(--brass-wash); color: var(--brass-strong); }
 .ready-chip.ready::before { opacity: 1; }
 .lesson-row .lesson { flex: 1 1 100%; font-weight: 600; font-size: 14.5px; color: var(--ink); }
+
+/* ---- long names and long messages (1.0: a long piece title ran into Rename/Remove) ----
+   tests/long-text.cjs opens every screen with very long names and checks nothing overlaps or runs off. */
+/* library cards: Rename/Remove sit in space kept for them under the words, never over them */
+.lib-piece .lib-open { width: 100%; padding-bottom: 36px; }
+.lib-piece .lib-actions { position: absolute; left: 81px; right: 8px; bottom: 10px; margin-top: 0; padding-left: 0; flex-wrap: nowrap; }
+.lib-piece .lib-actions:has([data-armed="1"]) .btn:not([data-armed="1"]) { display: none; } /* "Tap again to remove" gets the room */
+.lib-piece .lib-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.lib-piece .lib-reading { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.lib-meta { overflow-wrap: anywhere; }
+/* setlists: the buttons go under the name when there's no room beside it */
+.lib-list li { flex-wrap: wrap; }
+.lib-list li > .lib-info, .lib-list li > .lib-name { flex: 1 1 180px; min-width: 0; }
+.lib-list .lib-actions { margin-left: auto; }
+.lib-head { flex-wrap: wrap; }
+/* the setlist chip: the name gives way, the count stays */
+#setlistText { display: flex; min-width: 0; gap: 4px; }
+#setlistText .chip-name { overflow: hidden; text-overflow: ellipsis; min-width: 2ch; }
+#setlistText .chip-count { flex: none; }
+.setlist-chip { flex: 0 1 auto; max-width: 55%; }
+.piece-btn { flex: 0 1 auto; }
+/* bookmarks with long names */
+.bookmarks .bm-go { min-width: 0; white-space: normal; text-align: left; overflow-wrap: anywhere; height: auto; padding-block: 6px; }
+/* the replay and hear bars: the title gives way to the buttons */
+.rp-title, .hear-what { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* everywhere: words longer than their box break instead of pushing it wider */
+.panel, .tour-card, .toast, .view-menu, .goto-menu, .floatbar, .lib-piece, .note { overflow-wrap: break-word; }
+/* narrow screens: the menus sit under the top bar across the screen instead of off its edge */
+@media (max-width: 620px) {
+  .view-menu, .goto-menu {
+    position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+    top: calc(var(--rail-bottom, 110px) + 6px); width: auto; transform: none;
+    max-height: calc(100dvh - var(--rail-bottom, 110px) - 18px); overflow: auto;
+  }
+}
+/* names typed by the pianist or taken from file names may have no spaces at all: they wrap anywhere instead of
+   widening their panel */
+.eyebrow, .panel h3, .tour-card h2, .tour-card h3, .take-info, .lib-name, #pieceTitle, #lessonInfo, #readText, .toast { overflow-wrap: anywhere; }
