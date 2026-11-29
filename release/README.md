@@ -7,7 +7,8 @@ Everything written so far for the release, and what's left. The app will launch 
 - `app-store.md`: name, subtitle, description, promotional text, keywords, category, age rating, what's new, the
   microphone permission text, the App Privacy answers (since 0.6: User Content, not linked to you, for the reader),
   notes for Apple's reviewer and a list of the screenshots. All within Apple's length limits.
-- Screenshots: `screenshots/` (8, iPad 13-inch size), made by `tools/make_screenshots.cjs` from the sample music.
+- Screenshots: `screenshots/` (10, iPad 13-inch size), made by `tools/make_screenshots.cjs` from the sample music and a
+  public-domain Chopin edition.
 - Website (live): https://atlas619.com, with privacy (https://atlas619.com/privacy.html), support,
   terms and open-source pages (`site/`, pages written by `tools/make_site_pages.py`; the app's own `privacy.html` and
   `support.html` are written from the same texts).
@@ -23,21 +24,21 @@ Everything written so far for the release, and what's left. The app will launch 
 ## Still to do
 
 0. ~~The server and the domain~~: done (Hetzner CX23 in Helsinki, atlas619.com at Cloudflare), checked live.
-1. **Apple Developer account** (the owner is arranging it): $99 a year at developer.apple.com, in the name that
-   should appear as the seller.
+1. ~~Apple Developer account~~: done.
 2. **Try the packaged app on the iPad** (`native/README.md`: GitHub Desktop, open `native/ios/App/App.xcodeproj`,
    pick the team, Run). Check: the microphone permission prompt, the Bluetooth pedal, Apple Pencil, pinch to zoom,
    opening PDFs and MusicXML from Files and AirDrop, Check my notes (speed on the iPad's graphics chip), Hear the
    music, Edit pages, and that the library survives restarts.
-3. **Set the version to 1.0** just before uploading: in `native/ios/App/App/Info.plist`, CFBundleShortVersionString
-   `1.0` and a higher CFBundleVersion; Settings → About in `index.html` says 1.0 too. (Claude does this.)
+3. ~~Set the version to 1.0~~: done (Info.plist 1.0, build 9; Settings → About says 1.0).
 4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas`), paste the texts from
-   `app-store.md`, upload the 8 screenshots from `screenshots/`, answer the privacy (see `app-store.md`) and age (4+)
+   `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →
    Archive → Distribute App), and submit for review (usually a day or two).
 5. **Optional: TestFlight** first, to let a friend or teacher try the build before the public release.
 6. **The server must be running** during Apple's review (the reviewer may try Read the music).
-7. The Mac helper (`mac/`) is no longer needed now that the app reads music itself; it stays in the project but is no
+7. After approval: change the website's "Coming soon to the App Store" button to the App Store link (Claude does
+   this once the link exists).
+8. The Mac helper (`mac/`) is no longer needed now that the app reads music itself; it stays in the project but is no
    longer mentioned in the app or the support page.
 
 ## Done since the groundwork

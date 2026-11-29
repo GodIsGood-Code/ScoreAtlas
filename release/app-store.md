@@ -40,6 +40,7 @@ FOLLOWS YOUR PLAYING, NOT A METRONOME
 IT READS YOUR MUSIC FOR YOU
 • Add a PDF (scans and phone photos of music work) and tap Read the music. In a minute or two ScoreAtlas knows every note and bar, and can follow you. Keep practicing meanwhile.
 • Already have the sheet music as MusicXML (from MuseScore, Sibelius, Finale or Dorico)? Add it and ScoreAtlas follows straight away, even pieces with a choir or orchestra part, listening only for the parts you play.
+• A scan it can't read? It tells you why and what helps, and can read the notes from a cleaner copy of the piece while your own marked-up pages stay on screen.
 • Or teach it: play the piece once (or just a section) while turning pages yourself, and ScoreAtlas remembers where to turn.
 
 PRACTICE TOOLS

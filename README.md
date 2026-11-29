@@ -2,9 +2,9 @@
 
 Sheet music on the iPad that turns its own pages by listening to you play.
 
-**Try it:** https://godisgood-code.github.io/ScoreAtlas/ (open it in Safari on an iPad). Website: https://atlas619.com
+**ScoreAtlas 1.0** for iPad (App Store). Website: https://atlas619.com. Also runs in Safari: https://godisgood-code.github.io/ScoreAtlas/
 
-## What works now (version 0.6)
+## What it does (version 1.0)
 
 - Open a PDF (scans work) and read it one page at a time. The app reopens your last PDF next time.
 - Turn pages with a Bluetooth page-turn pedal, by tapping (right side forward, left side back), or by swiping.
@@ -14,7 +14,8 @@ Sheet music on the iPad that turns its own pages by listening to you play.
   up when you stop, repeat a few bars, go back or skip ahead.
 - **Read the music for me:** add a PDF and ScoreAtlas's reader (Audiveris on the ScoreAtlas server, `server/`) turns it
   into sheet music in a minute or two, so the app can follow without teaching. The PDF is deleted from the server once
-  read.
+  read. A scan it can't read? It says why, with a troubleshooting guide, and the notes can be read from a cleaner copy
+  while your own pages stay on screen.
 - **Sheet music:** or add the piece's MusicXML file (for example from Audiveris, which reads scanned PDFs) and the app
   follows the piece without teaching, repeats and D.C./D.S. included, highlighting the measure you're playing.
   Sheet music from elsewhere (MuseScore, say) works with your own PDF: type the first bar of each page. For a piece
@@ -31,8 +32,7 @@ Sheet music on the iPad that turns its own pages by listening to you play.
 - **Apple Pencil:** pens in any color and size, highlighters, text notes, stamps (dynamics, accents, fermata, breath
   and pedal marks), fingering numbers, eraser, undo.
 - **Edit pages:** take out blank pages, reorder, turn sideways scans, add pages from another PDF.
-- **Add music:** a PDF and its sheet music together, several pieces at once; share a setlist with its music. On a Mac,
-  [ScoreAtlas Reader](mac/README.md) turns PDFs into sheet music with Audiveris and puts both in iCloud Drive.
+- **Add music:** a PDF and its sheet music together, several pieces at once; share a setlist with its music.
 - **Display:** two pages side by side when the iPad is sideways, half-page turns, a lock for performing, trimmed
   margins and dark pages. Tap the page number to go to a page, a bar or a bookmark.
 - **Backup and sharing:** everything in one backup file; send your teacher the PDF with your markings or a recording.
@@ -40,11 +40,12 @@ Sheet music on the iPad that turns its own pages by listening to you play.
 - Settings (page-turn timing, highlight, tap to turn, light or dark), a Help guide and a welcome tour.
 - A microphone check that shows which notes the app hears.
 
-Everything stays on your iPad.
+Your music, recordings and markings stay on your iPad; a PDF you ask ScoreAtlas to read is deleted from its reader
+as soon as it has been read.
 
 ## What's next
 
-Getting ready for release (App Store packaging), then an accompaniment that follows you.
+Following keeps getting better with every release; later, an accompaniment that follows you.
 
 ## Running it on a computer
 
@@ -57,4 +58,6 @@ heard with Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch-ts) (A
 MusicXML files are unzipped with [fflate](https://github.com/101arrowz/fflate) (MIT). Pages are edited with
 [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), in `vendor/pdf-lib/`.
 
-Privacy policy: `privacy.html`. Support: `support.html`. App Store listing and release checklist: `release/`.
+Privacy policy: https://atlas619.com/privacy.html. Support: https://atlas619.com/support.html. App Store listing and
+release checklist: `release/`. The reading server: `server/` (Audiveris, AGPL-3.0, used as a separate program with a
+one-line fix; see https://atlas619.com/open-source.html).

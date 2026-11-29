@@ -17,10 +17,18 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · **0.6.1** (cleaner copies, failure reasons, UI pass; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · **1.0** (App Store launch; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.0 (App Store launch, 2026-11-29):** the owner tests 0.6.1 and submits today (following will keep improving in
+  later releases). Version 1.0 in Settings → About and Info.plist (build 9). Checked live first: reader version 4,
+  Count on Me read through api.atlas619.com in 192 s (6 pages, the Audiveris patch works), site and support guide up.
+  Coherence pass: README (1.0, reading/cleaner copy, no Mac helper, privacy and server links), store description
+  (cleaner copy line; 3895 characters), release checklist (account and 1.0 done, 10 screenshots, after approval swap
+  the website's "Coming soon to the App Store" for the App Store link). A daily scheduled task checks for a new
+  Audiveris release, tests it here against the pinned one and switches the server's `AUDIVERIS_TAG` only when it
+  reads at least as well (see the task's prompt; it never pushes a version that fails a check).
 - **0.6.1:** owner: Audiveris couldn't read their Schumann PDF; they want to send a cleaner PDF instead, see why a
   reading failed, a troubleshooting page, and the best possible UI. **Failure reasons**: the reader keeps the log
   lines that explain a failure (`j.signs`: too low interline, no regularly spaced / significant black lines, flagged as
