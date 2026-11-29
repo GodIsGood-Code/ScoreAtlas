@@ -40,7 +40,8 @@ Team into it, and their local copy then conflicts with our changes when they pul
   staves, barline count (`bars`) and double bars; the app (`pageBarNumbers`, kept as `<key>|bars`) cuts out the corner
   above each system's start (`numberCorner`: −4 to +9 spaces, 5 spaces above, 3x, threshold 150, PNG) and the reader runs
   Tesseract (`--psm 6`, digits, `OMP_THREAD_LIMIT=1`, two at a time; the Dockerfile installs `tesseract-ocr`; pictures
-  deleted at once; `DAILY_NUMBERS` 40). `solveBarNumbers` picks one number per system by dynamic programming: OCR tokens
+  deleted at once; `DAILY_NUMBERS` 40; it runs without `TESSDATA_PREFIX`, i.e. with the Ubuntu package's own data: the
+  4.1.0 data kept for Audiveris reads stray 1s into small numbers, "101" for 10, seen live; reader VERSION 6). `solveBarNumbers` picks one number per system by dynamic programming: OCR tokens
   (exact 0, a digit dropped or two tokens joined 0.8, last/first digits matching 1.2/1.4, read-but-different 3.2, unread
   1.4) and steps by the barline count (0.8 per bar off, believed only for 1–10 bars); states (bar counted from the start,
   printed offset) so numbering that starts again (movements, the sample's exercises) costs 2.5 (at an unnumbered line too).

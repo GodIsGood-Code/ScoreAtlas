@@ -40,7 +40,7 @@ export const CONFIG = {
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "5"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "6"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting
@@ -281,7 +281,9 @@ async function handleNumbers(req, res) {
       await fs.writeFile(f, buf);
       texts[i] = await new Promise((resolve) => {
         execFile(CONFIG.tesseract, [f, "-", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789"],
-          { timeout: 15000, env: { ...process.env, OMP_THREAD_LIMIT: "1" } },
+          // Tesseract's own language data (the Ubuntu package's), not the older data kept for Audiveris, which reads
+          // stray 1s into small bar numbers ("101" for 10)
+          { timeout: 15000, env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "TESSDATA_PREFIX")), OMP_THREAD_LIMIT: "1" } },
           (err, out) => resolve(err ? "" : String(out).replace(/\s+/g, " ").trim().slice(0, 40)));
       });
     };
