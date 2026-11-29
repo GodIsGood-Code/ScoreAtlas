@@ -55,7 +55,7 @@ cd native && npm install && npm run build
 `npm run build` copies the files the website keeps offline (`../sw.js`'s list, plus licenses) into `www/`
 (`copy-web.mjs`) and runs `npx cap sync ios`, which puts them in `ios/App/App/public/`. Commit `ios/App/App/public/`
 with the change. `node tests/native-sim.cjs` (from the repository root) runs the copied app with stand-ins for
-Capacitor. App icon and launch screen: `python3 tools/make_icons.py`. Version: `CFBundleShortVersionString` and
+Capacitor. App icon and launch screen: `NODE_PATH="$(npm root -g)" node tools/make_icons.cjs` (from `icons/logo.svg`). Version: `CFBundleShortVersionString` and
 `CFBundleVersion` (raise it for each upload) in `ios/App/App/Info.plist`. Don't change `project.pbxproj`: the
 owner's Xcode writes their Team into it, and our edits there would conflict with their copy when they pull.
 

@@ -36,6 +36,47 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png
 const unit = (page, i = 0) => page.$$eval('#sheet .page canvas', (cs, i) => { const r = cs[i].getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, i);
 
 const shots = {
+  // 0. The website's hero: Chopin's "Revolutionary" Etude (Op. 10 No. 12; Mutopia Project edition by Roland Goretzki,
+  // public domain), read by Audiveris and followed. HERO_DIR holds etude.pdf (from mutopiaproject.org,
+  // ChopinFF/O10/op-10-12-wfi), etude.mxl (Audiveris's reading) and play.wav (synthesized from the reading, see
+  // tools/synth_wav.mjs).
+  async hero() {
+    const dir = process.env.HERO_DIR;
+    if (!dir) { console.log("hero: set HERO_DIR"); return; }
+    const name = "Chopin – Étude in C minor, Op. 10 No. 12";
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hero-"));
+    fs.copyFileSync(path.join(dir, "etude.pdf"), path.join(tmp, `${name}.pdf`));
+    fs.copyFileSync(path.join(dir, "etude.mxl"), path.join(tmp, `${name}.mxl`));
+    const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(dir, "play.wav")}%noloop`];
+    for (const [tag, landscape] of [["portrait", false], ["landscape", true]]) {
+      const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'pt-hero-')), {
+        viewport: landscape ? { width: 1376, height: 1032 } : { width: 1032, height: 1376 }, deviceScaleFactor: 2, args,
+      });
+      const page = ctx.pages()[0] || (await ctx.newPage());
+      await page.goto('http://localhost:8765/');
+      await page.waitForFunction(() => /\d+ \/ \d+/.test(document.querySelector('#pageNum').value));
+      // (Playwright's file picker drops files with accented names: hand them over inside the page)
+      await page.evaluate(({ name, pdf, mxl }) => {
+        const bin = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const dt = new DataTransfer();
+        dt.items.add(new File([bin(pdf)], `${name}.pdf`));
+        dt.items.add(new File([bin(mxl)], `${name}.mxl`));
+        const input = document.querySelector('#fileInput');
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, { name, pdf: fs.readFileSync(path.join(tmp, `${name}.pdf`)).toString('base64'), mxl: fs.readFileSync(path.join(tmp, `${name}.mxl`)).toString('base64') });
+      await page.waitForFunction(() => /Sheet music: \d+ measures/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 120000 });
+      await page.keyboard.press('Escape');
+      if (landscape) { await page.click('#viewBtn'); await page.check('#twoUpToggle'); await page.keyboard.press('Escape'); }
+      await page.waitForTimeout(800);
+      await page.click('#followBtn');
+      await page.waitForFunction(() => window.pageTurner.mode === 'follow');
+      await page.waitForTimeout(+(process.env.HERO_AT || 14) * 1000);
+      await quiet(page);
+      await shot(page, `0-hero-${tag}`);
+      await ctx.close();
+    }
+  },
   // 1. Following: the bar being played is highlighted and the page turns by itself; then the practice history
   async following() {
     const { ctx, page } = await open({ mic: true });

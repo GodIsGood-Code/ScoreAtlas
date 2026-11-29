@@ -114,16 +114,18 @@ minute or two, and the piece is ready to follow. No account or sign-in is needed
 ## Screenshots (made, in `release/screenshots/`)
 
 iPad 13-inch size (2064 × 2752 portrait, 2752 × 2064 landscape), which App Store Connect also uses for the smaller
-iPads. Only the app's own sample music is shown. Upload them in this order; the captions are suggestions if you later
+iPads. Only the app's own sample music and a public-domain edition (Chopin, Mutopia Project) are shown. Ten, Apple's maximum. Upload them in this order; the captions are suggestions if you later
 want text over them.
 
-1. `1-following.png`: following, the bar being played highlighted ("Play. It turns the page.")
-2. `2-practice-history.png`: practice history with the tempo graph and bars tinted by practice ("See how your practice went")
-3. `3-markings.png`: Pencil markings: fingering, dynamics, a pedal mark, a circle, a text note ("Mark it like paper")
-4. `4-two-pages-landscape.png`: two pages side by side, iPad sideways ("Your whole music stand")
-5. `5-practice-menu.png`: the Practice menu ("Practice tools built in")
-6. `6-trouble-spots.png`: trouble spots from recent sessions ("Practice what needs it")
-7. `7-loop-metronome.png`: a trouble spot looped with the metronome and tempo ladder ("A little faster each clean time")
-8. `8-dark.png`: dark appearance with dark pages ("Easy on the eyes")
+1. `0-hero-portrait.png`: Chopin's Revolutionary Étude, read from a PDF and followed, the bar highlighted ("Play. It turns the page.")
+2. `0-hero-landscape.png`: the same, two pages side by side ("Reads your music, even Chopin")
+3. `1-following.png`: following the Warm-ups sample
+4. `2-practice-history.png`: practice history with the tempo graph and bars tinted by practice ("See how your practice went")
+5. `3-markings.png`: Pencil markings: fingering, dynamics, a pedal mark, a circle, a text note ("Mark it like paper")
+6. `4-two-pages-landscape.png`: two pages side by side, iPad sideways ("Your whole music stand")
+7. `5-practice-menu.png`: the Practice menu ("Practice tools built in")
+8. `6-trouble-spots.png`: trouble spots from recent sessions ("Practice what needs it")
+9. `7-loop-metronome.png`: a trouble spot looped with the metronome and tempo ladder ("A little faster each clean time")
+10. `8-dark.png`: dark appearance with dark pages ("Easy on the eyes")
 
 Made by `tools/make_screenshots.cjs`; run it again after UI changes.

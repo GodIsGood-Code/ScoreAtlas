@@ -17,7 +17,7 @@ Everything written so far for the release, and what's left. The app will launch 
 - Accessibility: `tests/a11y.cjs` (axe-core, WCAG 2.1 A and AA) passes on every main screen, light and dark.
 - Speed: `tests/speed.cjs` with the CPU slowed 4x and 6x (a stand-in for older iPads): listening keeps up, page turns
   under 0.15 s, first launch with the sample ready in about 8–13 s.
-- App icons: `icons/`, including `icon-1024.png` for the App Store (no transparency), drawn by `tools/make_icons.py`,
+- App icons: `icons/`, including `icon-1024.png` for the App Store (no transparency), drawn from `icons/logo.svg` by `tools/make_icons.cjs`,
   which also fills the iPad app's icon and launch screen.
 
 ## Still to do

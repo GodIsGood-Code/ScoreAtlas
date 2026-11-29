@@ -17,10 +17,25 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · **0.6** (reading music on the server; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · **0.6.0.1** (new logo and website; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **0.6.0.1:** the owner asked for the most aesthetic website possible, a logo with an atlas, and complicated classical
+  music in the hero instead of the Warm-ups. **Logo** (`icons/logo.svg`): an eighth note whose head is a brass globe
+  (meridians, parallels, a faint orbit) on deep ink; `tools/make_icons.cjs` (Chromium) renders every icon from it
+  (App Store 1024 RGB, AppIcon, launch screen, web icons, site favicon); `tools/make_icons.py` removed. **Hero music**:
+  Chopin's Étude Op. 10 No. 12 in the Mutopia Project edition by Roland Goretzki (public domain; mutopiaproject.org
+  ChopinFF/O10/op-10-12-wfi), read by Audiveris here (all 84 bars), played to the fake microphone by
+  `tools/synth_wav.mjs` (the app's synth), shot by `make_screenshots.cjs hero` (`HERO_DIR` with etude.pdf, etude.mxl,
+  play.wav; files hand-delivered inside the page because Playwright's setInputFiles drops accented names; the app
+  itself handles them). **Website** redesigned (`site/index.html`, `site/site.css`): ink hero with a faint atlas
+  (meridians) and brass glow, Fraunces 400/600 with italics (added to `site/fonts/`), gold gradient italic accents,
+  the Étude on a tilting iPad that settles flat on scroll and overlaps the paper section, promises strip, roman-numeral
+  steps, alternating features in iPad frames, an ink quote band with staff lines, privacy cards, closing call, ink
+  footer with the image credit; scroll reveals (IntersectionObserver, off with reduced motion), paper grain; document
+  pages restyled (`tools/make_site_pages.py`). The server picks the site up from GitHub by itself. App Store
+  screenshots: 10 (the two Étude shots first). iPad build 5.
 - **0.6 live (server up 2026-11-29):** Hetzner **CX23** (2 vCPU, 4 GB, Helsinki, about $7/month: US locations cost
   several times more and CX33 was unavailable), so the setup chose 1 reading at a time (`-Xmx2500m`); the owner can
   Rescale to CX33/CPX32 later and then set `WORKERS=2` and `JAVA_OPTS=-Xmx3g …` in `/opt/scoreatlas/server/.env`.
@@ -125,7 +140,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   document types (imported UTIs com.recordare.musicxml[.compressed], exported io.github.godisgoodcode.scoreatlas.bundle),
   `LSSupportsOpeningDocumentsInPlace` false, `ITSAppUsesNonExemptEncryption` false, arm64. Web side: `NATIVE`,
   `native(msg)`, `.native` on `<html>` (`.web-only` / `.app-only` help lines), links to privacy/support/the Mac
-  helper are absolute (they open in Safari). Icon redrawn at 1024 and the launch screen by `tools/make_icons.py`.
+  helper are absolute (they open in Safari). Icon and launch screen drawn by `tools/make_icons.cjs` from `icons/logo.svg` (since 0.6.0.1: a note whose head is a globe).
   `native/README.md`: the owner's steps (GitHub Desktop, open App.xcodeproj, Team, Run; Developer Mode; archive and
   upload) and how to update. Not built here (no Xcode in the container): the Swift was checked against Capacitor 8's
   sources; the owner's first run is the real test.
