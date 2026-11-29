@@ -27,7 +27,9 @@ auto-renew. You don't need any extras they offer (email, hosting, "privacy" is u
 2. **Create a project**, then **Add Server**:
    - **Location:** Hillsboro, OR (US West), or Ashburn, VA (US East).
    - **Image:** Ubuntu 24.04.
-   - **Type:** shared vCPU, **4 vCPUs and 8 GB RAM** (about $15 a month; the name changes over time, e.g. CPX31).
+   - **Type:** aim for **8 GB of memory** (reads two pieces at once); 4 GB works too (one at a time). Hetzner's US
+     locations cost much more than its European ones (late 2026: CPX21, 4 GB, $37/month in Hillsboro); a German or
+     Finnish location is fine, since distance doesn't matter for this. The setup fits itself to the memory.
    - **SSH key:** if you don't have one, skip it; Hetzner emails a root password instead.
    - **Name:** `scoreatlas`.
 3. Click **Create & Buy**. Write down the server's **IPv4 address** (four numbers like `5.78.123.45`).
@@ -75,8 +77,8 @@ Then tell Claude, who checks it from here too. Type `exit` to leave the server.
 - **Updates** happen by themselves. To force one now: `ssh root@ADDRESS`, then `/opt/scoreatlas/server/update.sh`.
 - **Is it working?** https://api.atlas619.com/v1/health shows how many pieces are waiting or being read.
 - **Logs** (no names or files are logged): `cd /opt/scoreatlas/server && docker compose logs --tail 50 reader`.
-- **Limits** (in `/opt/scoreatlas/server/.env`, then `docker compose up -d`): `WORKERS` (pieces read at once, default
-  2), `DAILY_JOBS` (pieces a day per iPad, default 10), `DAILY_PAGES` (default 200), `MAX_PAGES` (per PDF, default
+- **Limits** (in `/opt/scoreatlas/server/.env`, then `docker compose up -d`): `WORKERS` (pieces read at once; setup
+  picks 2 with 8 GB of memory, 1 with 4 GB, and the matching `JAVA_OPTS` memory), `DAILY_JOBS` (pieces a day per iPad, default 10), `DAILY_PAGES` (default 200), `MAX_PAGES` (per PDF, default
   60), `MAX_MB` (default 40).
 - **Cost:** the server bill (about $15 a month) plus the domain (about $12 a year). Hetzner's console shows usage.
 - **Security:** only SSH and the web are open (a firewall), Ubuntu installs security updates by itself, the reader

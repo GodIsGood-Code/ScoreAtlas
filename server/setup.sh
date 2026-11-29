@@ -35,7 +35,13 @@ dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null || true
 # The code
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull -q --ff-only; else git clone -q "$REPO" "$DIR"; fi
 cd "$DIR/server"
-[ -f .env ] || printf 'DOMAIN=%s\n' "$DOMAIN" > .env
+# Fit the reader to the server's memory: Audiveris needs about 3 GB per piece read at the same time
+MEM_GB=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1048576 ))
+if [ "$MEM_GB" -ge 7 ]; then WORKERS=2; HEAP=3g; elif [ "$MEM_GB" -ge 3 ]; then WORKERS=1; HEAP=2500m; else WORKERS=1; HEAP=1500m; fi
+if [ ! -f .env ]; then
+  printf 'DOMAIN=%s\nWORKERS=%s\nJAVA_OPTS=-Xmx%s -Djava.awt.headless=true\n' "$DOMAIN" "$WORKERS" "$HEAP" > .env
+fi
+echo "== ${MEM_GB} GB of memory: reading $(grep '^WORKERS=' .env | cut -d= -f2) piece(s) at a time"
 
 # Keep up to date: every 15 minutes, take what's new on GitHub (the website shows at once; the reader is rebuilt
 # only when its own files changed)
