@@ -26,9 +26,12 @@ Team into it, and their local copy then conflicts with our changes when they pul
   Count on Me read through api.atlas619.com in 192 s (6 pages, the Audiveris patch works), site and support guide up.
   Coherence pass: README (1.0, reading/cleaner copy, no Mac helper, privacy and server links), store description
   (cleaner copy line; 3895 characters), release checklist (account and 1.0 done, 10 screenshots, after approval swap
-  the website's "Coming soon to the App Store" for the App Store link). A daily scheduled task checks for a new
-  Audiveris release, tests it here against the pinned one and switches the server's `AUDIVERIS_TAG` only when it
-  reads at least as well (see the task's prompt; it never pushes a version that fails a check).
+  the website's "Coming soon to the App Store" for the App Store link). A daily scheduled task ("ScoreAtlas daily maintenance", 09:47 UTC,
+  a fresh session each day) checks feedback (App Store reviews via the iTunes lookup/RSS for `com.atlas619.scoreatlas`,
+  GitHub issues via REST `repos/GodIsGood-code/ScoreAtlas/...`, the owner's Gmail if the task has the connector, a web
+  search), does a health checkup (`/v1/health`, a live Warm-ups reading, site and web app pages, Pages deploys, the
+  quick tests) and the Audiveris check (tests a new release against the pinned one and switches `AUDIVERIS_TAG` only
+  when it reads at least as well). Feedback is reported with a game plan, never fixed without the owner's approval.
 - **0.6.1:** owner: Audiveris couldn't read their Schumann PDF; they want to send a cleaner PDF instead, see why a
   reading failed, a troubleshooting page, and the best possible UI. **Failure reasons**: the reader keeps the log
   lines that explain a failure (`j.signs`: too low interline, no regularly spaced / significant black lines, flagged as
