@@ -508,6 +508,18 @@ Steps are numbered across phases, in order. Work through them in that order unle
     features).
 15. **Release prep:** polish, App Store packaging (for example Capacitor), a look at competing apps, pricing.
 
+### To do next (agreed after 1.0.1): better readings of hard scans
+
+Owner agreed (after seeing Audiveris's reading of the Schumann engraved back into a PDF: "pretty off"). In order:
+1. **Clean pages before Audiveris** (server): straighten curved scans (reuse `straighten()` from engine/layout.js),
+   sharpen faint lines, raise the resolution, maybe remove pencil marks; Audiveris itself unchanged.
+2. **Repair Audiveris's output** (our code, before the app uses it): bars too long or short for the time signature
+   (misread rhythms/tuplets), bars split in two, lost bar numbers.
+3. **Compare another reader**: run oemer (open-source, machine-learning) on the Henle pages against Audiveris.
+Measure on the owner's Schumann (files only in the scratchpad: Henle scan, Peters copy, memo): bars counted right,
+how well the memo fits the reading (0.45–0.7 of the background now), following on the memo. Goal: Audiveris reads the
+Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris's symbol recognizer.
+
 ### Phase D: Accompaniment (last)
 
 16. **Accompaniment that follows the pianist:** duet partner, orchestra, or whatever the piece needs. Main problems
