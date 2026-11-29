@@ -17,10 +17,30 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · **0.6.0.2** (one reading per piece; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · **0.6.0.3** (start flicker, bar boxes, loops, Count on Me; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **0.6.0.3:** the owner's 0.6.0.2 test (Encourage One Another read by the server and followed well on a run-through;
+  Count on Me not read; memo of the run-through, files kept only in the scratchpad). **Count on Me**: Audiveris 5.9.0
+  crashed in `MetronomeInter.create` (IndexOutOfBounds: a tempo marking whose "=" is in the line's first word makes
+  it look at word −1), the sheet failed and the book wasn't exported at all; still in Audiveris master. The server's
+  Dockerfile now patches it (perl, with a grep check; open-source page says so); read here it gives 70 bars on 6
+  pages. Reader VERSION 3. **Start flicker** (reproduced from the memo: page 3 at 13.7 s, back at 14.2 s): the first
+  lookup may leave the start page when strong and ≤ 0.6× the best there; until the music has been heard on the anchor
+  page (`anchor.seen`) that now also needs two lookups ≥ 0.4 s apart agreeing (`anchorVote` in `leavesAnchor`); memo
+  replays from several start points: no flicker; engine 24/24, practice 44/45 31/32 0 stray, sections 14/14
+  unchanged. **Bar boxes** (`engine/layout.js`): `extent` was the first 20-px dark run per line in a ±1-row band, so
+  hole punches in the margin became the staff start (a "bar" over the margin and two bars merged) and a slightly
+  tilted scan's lines left the band (last bar cut short); now a column is staff when ≥ 3 of 5 lines are inked within
+  ±0.3 space and the spaces aren't all solid (solid columns = blob/thick barline, neutral), the staff is the longest
+  run with gaps ≤ 2 spaces, and a system's edges are the median of its staves'. Systems: `bySystemLine` groups
+  staves joined by an inked column near their left ends (choir staves with lyrics have gaps as big as between
+  systems; Count on Me's page 4 was grouped wrongly by spacing), used when it gives exactly the wanted count (only
+  weak lone staves may be dropped), else the old spacing rule. `LAYOUT_VERSION` 2 on score sections: `relayout` re-adds
+  the sheet music of pieces with older boxes when opened. **Loops**: an automatic turn to a page past the loop's last
+  bar's page is held (`onTurn` sets `follower.page` back), half-page turns too; `loopCatchUp` turns once the pianist
+  is heard past the loop. `tests/loop-turn.cjs`. iPad build 7.
 - **0.6.0.2:** owner (first time on the iPad app): tapping Read the music for me several times queued the piece
   several times. Cause: the reading was only counted once the upload (a few seconds) had finished, so the button
   stayed tappable and each tap (with "always read" on) POSTed again. Fixes: `Reader.start` counts the job at once
@@ -522,6 +542,8 @@ Steps are numbered across phases, in order. Work through them in that order unle
   - `NODE_PATH="$(npm root -g)" node tests/reader-app.cjs`: Read the music for me in the browser (card, progress in the
     Piece panel and library, sheet music added, carries on after a reload, Always read, failure, Dismiss);
     `READER=http://localhost:8792` runs it against the real Docker image instead.
+  - `NODE_PATH="$(npm root -g)" node tests/loop-turn.cjs`: a loop ending at the bottom of a page doesn't turn it; playing
+    on past the loop does (Warm-ups recording).
   - `NODE_PATH="$(npm root -g)" node tests/native-sim.cjs`: `native/www` served with stand-ins for Capacitor and the
     message handler: opens, says ready and keep awake, fonts built in, a handed-over file opens, web-only help hidden,
     no missing files, no requests outside the app.

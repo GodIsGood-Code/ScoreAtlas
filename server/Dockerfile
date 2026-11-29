@@ -8,7 +8,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-cer
 WORKDIR /build
 RUN git clone --depth 1 --branch ${AUDIVERIS_TAG} https://github.com/Audiveris/audiveris.git
 WORKDIR /build/audiveris
-# jai-core isn't used when exporting and its download site is often unreachable
+# jai-core isn't used when exporting and its download site is often unreachable.
+# A one-line fix to Audiveris 5.9.0 (still in its main branch): a tempo marking whose "=" sign begins the line made
+# MetronomeInter look at the word before the first one and crash, which stopped the whole PDF from being exported
+# (a choir piece, "Count on Me", read by the owner in 0.6.0.2). With the fix the marking is just skipped.
+RUN perl -0pi -e 's/if \(ctx\.charIndex == -1\) \{(\s*\/\/ Note not found, let)/if (ctx.charIndex == -1 \&\& equalIndex > 0) {$1/' app/src/main/java/org/audiveris/omr/sig/inter/MetronomeInter.java \
+ && grep -q "equalIndex > 0" app/src/main/java/org/audiveris/omr/sig/inter/MetronomeInter.java
 RUN sed -i "s|^\(\s*\)\[group: 'javax.media', name: 'jai-core'|\1// [group: 'javax.media', name: 'jai-core'|" app/build.gradle \
  && ./gradlew --no-daemon -q :app:installDist \
  && mkdir -p /opt/tessdata \

@@ -185,8 +185,9 @@ It is built on the following open-source software, with thanks.</p>
 optical music recognition program by Hervé Bitteur and contributors, licensed under the
 <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License, version 3</a>. Its complete source code is
 at <a href="https://github.com/Audiveris/audiveris/tree/5.9.0">github.com/Audiveris/audiveris (tag 5.9.0)</a>. ScoreAtlas uses it
-unchanged, as a separate program; the only difference in our build is that one optional library Audiveris doesn't use for exporting
-is left out. Exactly how the reader is built and run (the build recipe, Docker image and the small service around it) is public in
+as a separate program, with two small differences in our build: one optional library Audiveris doesn't use for exporting
+is left out, and a one-line fix stops a crash on some tempo markings (in <code>MetronomeInter.java</code>; it made a whole PDF fail to
+read). Exactly how the reader is built and run (the build recipe, Docker image and the small service around it) is public in
 <a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server">ScoreAtlas's server folder</a>. Its text recognition uses
 <a href="https://github.com/tesseract-ocr/tesseract">Tesseract</a> language data (Apache 2.0).</p>
 <h2>In the app</h2>

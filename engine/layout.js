@@ -88,19 +88,40 @@ function staves(lines) {
 
 // Where a staff's lines start and end
 function extent(gray, w, staff) {
-  const lefts = [], rights = [];
-  for (const yl of staff.lines) {
-    // a band of three rows, since on a crooked scan a staff line wanders up or down a pixel across the page
-    const o = Math.round(yl) * w, up = Math.max(0, o - w), down = Math.min(gray.length - w, o + w);
-    let x0 = -1, x1 = -1, run = 0;
-    for (let x = 0; x < w; x++) {
-      if (gray[o + x] < DARK || gray[up + x] < DARK || gray[down + x] < DARK) { run++; if (run === 20 && x0 < 0) x0 = x - 19; if (run >= 20) x1 = x; }
-      else run = 0;
-    }
-    if (x0 >= 0) { lefts.push(x0); rights.push(x1); }
+  // A column belongs to the staff when at least three of its five lines are inked there (looked for a few pixels
+  // above and below, since a scanned page is often a little tilted and a line drifts across it) and the spaces
+  // between the lines aren't all inked (a hole punch, a coffee stain or a thumb mark is solid). The staff is the
+  // longest stretch of such columns, gaps of up to two spaces allowed (a line can fade, a slur can lift off it);
+  // a blob in the margin then stays a separate, shorter stretch and is left out.
+  const h = gray.length / w, sp = staff.space;
+  const band = Math.max(2, Math.round(sp * 0.3));
+  const ink = (y, x) => {
+    const r0 = Math.max(0, Math.round(y) - band), r1 = Math.min(h - 1, Math.round(y) + band);
+    for (let r = r0; r <= r1; r++) if (gray[r * w + x] < DARK) return true;
+    return false;
+  };
+  const solid = (y, x) => gray[Math.round(y) * w + x] < DARK;
+  // 1: staff here; 2: solid (lines and spaces all inked: a blob, or a thick barline): it neither starts or ends the
+  // staff nor breaks it, so a hole punch over the end of a staff doesn't cut the staff short; 0: no staff
+  const on = new Uint8Array(w);
+  for (let x = 0; x < w; x++) {
+    let lines = 0, spaces = 0;
+    for (const yl of staff.lines) if (ink(yl, x)) lines++;
+    for (let q = 0; q < 4; q++) if (solid(staff.lines[q] + sp / 2, x)) spaces++;
+    on[x] = lines < 3 ? 0 : spaces < 4 ? 1 : 2;
   }
-  const mid = (a) => a.sort((p, q) => p - q)[Math.floor(a.length / 2)];
-  return { left: mid(lefts), right: mid(rights) };
+  const gap = Math.max(4, Math.round(2 * sp));
+  let best = null, start = -1, last = -1, off = 0;
+  const close = () => { if (start >= 0 && (!best || last - start > best.right - best.left)) best = { left: start, right: last }; };
+  for (let x = 0; x < w; x++) {
+    if (on[x] === 0) { off++; continue; }
+    if (on[x] === 2) continue;
+    if (start < 0 || off > gap) { close(); start = x; }
+    last = x;
+    off = 0;
+  }
+  close();
+  return best || { left: 0, right: w - 1 };
 }
 
 // Barline candidates: columns where every staff of the system is solidly dark from its top line to its bottom
@@ -211,32 +232,73 @@ function chooseBarlines(cands, want, left, right) {
   return picked;
 }
 
+// Staves grouped into systems by the vertical line joining them at their left end: two staves one above the other
+// belong to one system when a column near where they start is inked all the way from the upper staff's bottom line
+// to the lower staff's top line. Returns the groups if there are exactly as many as wanted, else null.
+function bySystemLine(gray, w, list, wanted) {
+  if (list.length < wanted) return null;
+  const ext = list.map((st) => extent(gray, w, st));
+  const joined = (i) => {
+    const a = list[i], b = list[i + 1];
+    const from = Math.round(a.bottom), to = Math.round(b.top);
+    if (to <= from) return true;
+    const x0 = Math.round(Math.min(ext[i].left, ext[i + 1].left) - 2 * a.space), x1 = Math.round(Math.max(ext[i].left, ext[i + 1].left) + a.space);
+    for (let x = Math.max(0, x0); x <= Math.min(w - 2, x1); x++) {
+      let ink = 0;
+      for (let y = from; y <= to; y++) if (gray[y * w + x] < DARK || gray[y * w + x + 1] < DARK) ink++;
+      if (ink >= 0.92 * (to - from + 1)) return true;
+    }
+    return false;
+  };
+  const groups = [[list[0]]];
+  for (let i = 0; i + 1 < list.length; i++) {
+    if (joined(i)) groups[groups.length - 1].push(list[i + 1]);
+    else groups.push([list[i + 1]]);
+  }
+  // stray single "staves" (five even lines of text or a ledger pattern) never join anything: drop them when that
+  // brings the count right
+  if (groups.length > wanted) {
+    const kept = groups.filter((g) => g.length > 1 || g[0].strong === false);
+    const multi = groups.filter((g) => g.length > 1);
+    if (multi.length === wanted && kept.length === wanted) return multi; // only weak, doubtful single staves dropped
+  }
+  return groups.length === wanted && groups.some((g) => g.length > 1) ? groups : null;
+}
+
 export function findMeasures(gray, w, h, counts) {
   const all = staves(staffLines(gray, w, h)); // strongest first
   const systemsWanted = counts.length;
   if (!systemsWanted) return null;
-  // How many staves per system? Try 4, 3, 2, 1: keep that many of the strongest staves, and accept the grouping
-  // if staves of one system are closer together than staves of different systems
-  let found = null;
-  for (let per = 4; per >= 1 && !found; per--) {
-    if (all.length < per * systemsWanted) continue;
-    const pick = all.slice(0, per * systemsWanted).sort((a, b) => a.top - b.top);
-    let within = 0, between = Infinity;
-    for (let i = 0; i + 1 < pick.length; i++) {
-      const gap = pick[i + 1].top - pick[i].bottom;
-      if ((i + 1) % per === 0) between = Math.min(between, gap);
-      else within = Math.max(within, gap);
+  // Which staves make up each system? First by what ties them together on the page: a system's staves are joined
+  // by a vertical line at their left end (the system's first barline or bracket). That works however far apart its
+  // staves are (lyrics between choir staves can leave gaps as big as the gaps between systems).
+  let systems = bySystemLine(gray, w, all.slice().sort((a, b) => a.top - b.top), systemsWanted);
+  if (!systems) {
+    // otherwise by spacing: try 4, 3, 2, 1 staves per system, keep that many of the strongest staves, and accept the
+    // grouping if staves of one system are closer together than staves of different systems
+    let found = null;
+    for (let per = 4; per >= 1 && !found; per--) {
+      if (all.length < per * systemsWanted) continue;
+      const pick = all.slice(0, per * systemsWanted).sort((a, b) => a.top - b.top);
+      let within = 0, between = Infinity;
+      for (let i = 0; i + 1 < pick.length; i++) {
+        const gap = pick[i + 1].top - pick[i].bottom;
+        if ((i + 1) % per === 0) between = Math.min(between, gap);
+        else within = Math.max(within, gap);
+      }
+      if (per === 1 || within < between) found = pick;
     }
-    if (per === 1 || within < between) found = pick;
+    if (!found) return null;
+    const per = found.length / systemsWanted;
+    systems = Array.from({ length: systemsWanted }, (_, s) => found.slice(s * per, s * per + per));
   }
-  if (!found) return null;
-  const per = found.length / systemsWanted;
-  findMeasures.lastStaves = found.length;
+  findMeasures.lastStaves = systems.reduce((n, g) => n + g.length, 0);
   const boxes = [];
   for (let s = 0; s < systemsWanted; s++) {
-    const st = found.slice(s * per, s * per + per);
+    const st = systems[s];
     const ext = st.map((x) => extent(gray, w, x));
-    const sys = { staves: st, left: Math.min(...ext.map((e) => e.left)), right: Math.max(...ext.map((e) => e.right)) };
+    const mid = (a) => a.slice().sort((p, q) => p - q)[Math.floor((a.length - 1) / 2)];
+    const sys = { staves: st, left: mid(ext.map((e) => e.left)), right: mid(ext.map((e) => e.right)) };
     const bars = barlines(gray, w, sys);
     // measure boundaries: barlines inside the system (the one at the very start only marks the system's edge)
     const inner = bars.filter((b) => b.x0 > sys.left + 2 * st[0].space && b.x1 < sys.right - 2 * st[0].space);
@@ -351,3 +413,6 @@ export function findMeasuresByCount(gray, w, h, total) {
   });
   return boxes;
 }
+
+// for tests and troubleshooting
+export const __test = { staffLines, staves, extent, bySystemLine };

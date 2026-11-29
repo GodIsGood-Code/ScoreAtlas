@@ -165,6 +165,7 @@ async function openPdf(data, name) {
     updateLessonInfo();
     updateButtons();
     applyRead(key); // sheet music the reader brought back while this piece was closed
+    relayout(key); // bar boxes found by an older version: find them again
   }
   return true;
 }
@@ -560,6 +561,10 @@ async function startFollow() {
     page: state.page,
     settings: followSettings(),
     onTurn: (page, why) => {
+      // Looping a passage that ends on this page: the music reaching the page's end means the pianist is about to go
+      // back to the loop's first bar, not on to the next page (owner, 0.6.0.2). Hold the turn; if they do play on past
+      // the loop, loopCatchUp turns as soon as it hears them there.
+      if (why !== "jump" && page > loopEndPage()) { follower.page = state.page; return; }
       show(page);
       turnLog.push({ page, time: lastFrameTime, how: why === "jump" ? "jump" : "auto" });
       flashMode(why === "jump" ? `Found you on page ${page}` : `Turned to page ${page}`);
@@ -798,12 +803,14 @@ function drawMarker() {
 // Half-page turns while following: once the pianist is in the bottom half of the page, show the next page's top half
 function halfTurnCheck(box) {
   if (!view.halfTurns || view.half || isTwoUp() || mode !== "follow" || state.page >= state.count) return;
+  if (state.page >= loopEndPage()) return; // looping a passage that ends on this page: no peek at the next one
   const canvas = shown.length && shown[0].page === state.page ? shown[0].canvas : null;
   const split = canvas ? splitOf(state.page, canvas) : 0.5;
   if (box.page === state.page && canvas && shownY(canvas, box.y0) >= split - 0.02) show(state.page, { half: true });
 }
 function halfTurnByTime() {
   if (!view.halfTurns || view.half || isTwoUp() || state.page >= state.count) return;
+  if (state.page >= loopEndPage()) return;
   if (follower.status !== "following" || follower.unsure) return;
   const f = follower.lesson, j = follower.position;
   if (f.pageAt[j] !== state.page) return;
@@ -933,7 +940,27 @@ function pickLoopBar(x, y) {
 
 // While looping: count repetitions, and when the pianist stops after the loop's last bar, show its first page again
 let loopState = { endReached: false, quiet: 0, reps: 0, last: null };
+// The page the loop's last bar is on (Infinity without a loop): automatic turns past it wait while looping
+function loopEndPage() {
+  const sec = loop && scoreSectionOf();
+  const box = sec && sec.layout && sec.layout[loop.to];
+  return box ? box.page : Infinity;
+}
+// Played on past the end of the loop (onto a page whose turn was held): turn now
+function loopCatchUp(sure) {
+  if (!sure || !loop) return;
+  const f = follower.lesson, [, z] = playedRange(loop);
+  const p = f.played ? f.played[follower.position] : -1;
+  if (!(p > z)) return;
+  const sec = scoreSectionOf(), m = f.order ? f.order[p] : -1, box = sec && sec.layout && m >= 0 ? sec.layout[m] : null;
+  if (box && box.page > state.page && !showing(box.page, box.y0)) {
+    show(box.page);
+    follower.page = box.page;
+    turnLog.push({ page: box.page, time: lastFrameTime, how: "auto" });
+  }
+}
 function loopFrame(frame, sure) {
+  loopCatchUp(sure);
   const [a, z] = playedRange(loop);
   const f = follower.lesson;
   if (sure) {
@@ -1570,6 +1597,7 @@ async function addScore(bytes, name, options = {}) {
       layout, measures: score.measures.length, pages: score.pages, name,
       order: Int16Array.from(playOrder(score)), // played-order index -> measure, for the highlight
       scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage },
+      layoutVersion: LAYOUT_VERSION,
       partList: full.parts.map((p) => ({ name: p.name, staves: p.staves, notes: p.notes })),
       barInfo: score.measures.map((m) => ({ number: m.number, quarters: m.quarters, tempo: m.tempo })),
     });
@@ -2987,6 +3015,20 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // First launch: the sample goes into the library with its sheet music, so Follow works on it straight away
 // (tests skip this unless they ask for it, so they start from an empty library)
+// How the bar boxes are found on the pages. Raise it when that improves: a piece whose boxes were found by an older
+// version gets them found again (with its sheet music and options) the next time it's opened.
+// 2 (0.6.0.3): hole punches and stamps in the margin, tilted scans, staves grouped by the line joining them.
+const LAYOUT_VERSION = 2;
+async function relayout(key) {
+  const sec = scoreSectionOf();
+  if (!sec || !sec.scoreFile || (sec.layoutVersion || 1) >= LAYOUT_VERSION || mode !== "idle" || state.key !== key) return;
+  if (sec.name === "warm-ups.musicxml") return; // the sample is fixed by fixSample (and its layout was always right)
+  try {
+    await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true });
+    if (state.key === key) toast("Improved where the bars are on the pages", 2200);
+  } catch { /* stays as it was */ }
+}
+
 // The sample added by 0.5.3–0.5.4.1 came with sheet music that left out its line breaks, so its bar boxes were
 // wrong: when it's opened, add the corrected sheet music again (keeping its options)
 async function fixSample() {

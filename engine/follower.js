@@ -250,7 +250,22 @@ export class Follower {
     if (this.anchorOk(pick.frame)) return null;
     const best = this.anchorBest(row);
     const strong = pick.cost <= this.limits(pick.frame).strongRatio * background;
-    if (strong && (!best || pick.cost <= this.cfg.anchorRatio * best.cost)) return null;
+    if (strong && (!best || pick.cost <= this.cfg.anchorRatio * best.cost)) {
+      // Before the music has been heard on the page the pianist started from, the first seconds can match a
+      // look-alike passage elsewhere better (owner, 0.6.0.2: from bar 1 it showed page 3 for a moment, then came
+      // back): leaving that page then takes two lookups, at least 0.4 s apart, agreeing on the other place
+      const a = this.anchor;
+      if (a && !a.seen) {
+        const v = this.anchorVote, F = this.frames;
+        const agrees = v && this.clock - v.clock >= Math.round(0.4 * FRAME_RATE) && Math.abs(pick.frame - (v.frame + (this.clock - v.clock))) <= F.jump;
+        if (!agrees) {
+          if (!v || Math.abs(pick.frame - (v.frame + (this.clock - v.clock))) > F.jump) this.anchorVote = { frame: pick.frame, clock: this.clock };
+          return best || { frame: -1, cost: Infinity };
+        }
+      }
+      this.anchorVote = null;
+      return null;
+    }
     return best || { frame: -1, cost: Infinity };
   }
 
