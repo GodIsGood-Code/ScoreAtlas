@@ -633,3 +633,47 @@ a.btn { text-decoration: none; }
 .read-btn.waiting .read-fill { transform: none; opacity: .18; background: linear-gradient(90deg, transparent 0%, var(--brass) 50%, transparent 100%); background-size: 50% 100%; background-repeat: no-repeat; animation: readSweep 1.6s ease-in-out infinite; }
 @keyframes readSweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 @media (prefers-reduced-motion: reduce) { .read-btn.waiting .read-fill { animation: none; background: var(--brass); opacity: .12; } }
+
+/* Page turning: the main action, then the other ways */
+.link-btn { justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--brass-strong); font: inherit; font-size: 14px; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.link-btn:hover { color: var(--ink); }
+.link-btn.inline { display: inline; font-size: inherit; }
+.other-ways { align-items: center; }
+.other-label { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.reading.failed .actions, .reading.match .actions { flex: 1 1 100%; }
+.reading.match { background: var(--brass-wash); }
+.reading.match p { color: var(--ink); font-weight: 400; }
+
+/* Match the bars to your pages */
+.bars-ask { text-align: left; justify-items: stretch; width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.bars-ask h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.15; }
+.bars-ask p { margin: 0; font-size: 15px; line-height: 1.5; }
+.bars-ask .actions { justify-content: flex-end; position: sticky; bottom: -20px; padding: 10px 0 4px; background: var(--surface); }
+.bars-grid { display: grid; gap: 10px; }
+.bars-row { display: grid; grid-template-columns: 190px 1fr 84px; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.bars-pic { width: 190px; height: auto; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.bars-cap { font-size: 14px; font-weight: 700; }
+.bars-row input { width: 100%; font: inherit; font-size: 17px; font-variant-numeric: tabular-nums; text-align: center; padding: 8px; border: 1px solid var(--line-strong, var(--line)); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.bars-row input:disabled { opacity: .6; }
+@media (max-width: 520px) { .bars-row { grid-template-columns: 110px 1fr 70px; } .bars-pic { width: 110px; } }
+.help-reasons { margin: 6px 0 10px; display: grid; gap: 4px; }
+.help-reasons dt { font-weight: 700; margin-top: 8px; }
+.help-reasons dd { margin: 0; color: var(--muted); }
+
+/* Library cards (0.6.1): picture and name open the piece; Rename and Remove sit side by side under the name */
+.lib-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.lib-piece { position: relative; grid-template-columns: 1fr; gap: 0; padding: 12px; }
+.lib-open { grid-template-columns: 64px 1fr; gap: 14px; align-items: start; padding-right: 4px; }
+.lib-open .lib-thumb { width: 64px; height: 84px; }
+.lib-open .lib-info { padding-top: 2px; gap: 4px; }
+.lib-piece .lib-actions { padding-left: 78px; margin-top: -26px; flex-wrap: nowrap; }
+.lib-piece .lib-actions .btn { min-height: 28px; padding: 0 9px; border-color: transparent; }
+.lib-piece .lib-actions .btn:hover { border-color: var(--line); color: var(--ink); }
+
+/* Page turning: is this piece ready to follow? */
+.lesson-row { justify-content: flex-start; flex-wrap: wrap; gap: 8px 10px; }
+.ready-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; background: var(--surface-2, rgba(0,0,0,.05)); color: var(--muted); white-space: nowrap; }
+.ready-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .7; }
+.ready-chip.ready { background: var(--brass-wash); color: var(--brass-strong); }
+.ready-chip.ready::before { opacity: 1; }
+.lesson-row .lesson { flex: 1 1 100%; font-weight: 600; font-size: 14.5px; color: var(--ink); }

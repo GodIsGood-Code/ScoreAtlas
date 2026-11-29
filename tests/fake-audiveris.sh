@@ -4,5 +4,5 @@
 out=""; while [ $# -gt 1 ]; do [ "$1" = "-output" ] && out="$2"; shift; done
 pdf="$1"
 for p in 1 2; do echo "INFO [x#$p] SheetStub | Loaded image #$p 2550x3299 from $pdf"; sleep "${FAKE_SLOW:-0.3}"; done
-[ "${FAKE_FAIL:-0}" = 1 ] && exit 1
+[ "${FAKE_FAIL:-0}" = 1 ] && { echo "WARN  [x#2] SheetStub 1412 | Error in performing [LOAD, BINARY] java.lang.IndexOutOfBoundsException"; exit 1; }
 mkdir -p "$out" && cp "$(dirname "$0")/fixtures/aba_dc.mxl" "$out/$(basename "${pdf%.pdf}").mxl"

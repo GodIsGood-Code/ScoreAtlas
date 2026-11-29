@@ -19,7 +19,7 @@ import { synthesize } from "./engine/synth.js";
 import { renderJournal } from "./journal.js";
 import { makeBackup, restoreBackup, shareFile, wavFile, markedPdf } from "./share.js";
 import { expectedNotes, checkNotes, noteName } from "./engine/notecheck.js";
-import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline } from "./engine/score.js";
+import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers } from "./engine/score.js";
 import { scoreSection } from "./engine/scorelesson.js";
 import { findMeasures, findMeasuresByCount, systemCounts } from "./engine/layout.js";
 import { MeasureMarker } from "./engine/marker.js";
@@ -32,7 +32,7 @@ const reader = new Reader({
   onReady: async (job, files) => {
     // a PDF with several movements comes back as one file per movement: the first is added, the rest kept for later
     const first = files[0];
-    await saveLesson(`${job.key}|read`, { name: first.name, bytes: first.bytes, more: files.length - 1 });
+    await saveLesson(`${job.key}|read`, { name: first.name, bytes: first.bytes, more: files.length - 1, other: job.other || null });
     if (state.key === job.key) await applyRead(job.key);
     else toast(`The sheet music for “${job.name}” is ready. Open it to follow.`, 4000);
     if (library.isOpen) library.refresh();
@@ -727,6 +727,14 @@ function updateLessonInfo() {
   }
   if (!state.pdf) el.textContent = "";
   else el.textContent = parts.length ? parts.join(" ") : "This piece has no sheet music and hasn't been taught yet.";
+  const chip = $("readyChip"), ready = !!(state.pdf && parts.length);
+  chip.hidden = !state.pdf;
+  chip.classList.toggle("ready", ready);
+  chip.textContent = ready ? "Ready to follow" : "Not ready yet";
+  // the note under the buttons: how to get going, or (once ready) what to do now
+  $("turnNote").textContent = ready
+    ? "Tap Follow and play: the pages turn by themselves, from wherever you start. Sheet music options: the parts you play, the page the music starts on, and bar numbers for another edition."
+    : "Reading takes a minute or two, and the PDF is deleted from the reader right after. A cleaner copy (a sharper scan, or a clean edition such as one from IMSLP) can be read in its place while your own pages stay on screen. Have a MusicXML file? Add it. Or Teach: play the piece once, turning pages yourself.";
   showScoreOptions(fromScore);
   updateReading();
 }
@@ -2495,12 +2503,109 @@ async function applyRead(key) {
   if (mode !== "idle" || state.key !== key) return;
   const r = await loadLesson(`${key}|read`);
   if (!r || state.key !== key || mode !== "idle") return;
+  // read from a cleaner copy whose pages aren't laid out like the pianist's: which bar starts each of their pages?
+  if (r.other && r.other.pages !== state.count) {
+    pendingMatch = key;
+    updateReading();
+    openBarsAsk(key, r);
+    return;
+  }
   await forgetLesson(`${key}|read`);
   await addScore(r.bytes, r.name, { quiet: true });
   if (state.key !== key) return;
-  if (scoreSectionOf()) toast(`The music is read: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
+  if (scoreSectionOf()) toast(`${r.other ? "The cleaner copy is read" : "The music is read"}: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
   else toast("The reader sent back sheet music the app couldn't use. Try Teach instead.", 5000);
 }
+let pendingMatch = null; // the piece whose cleaner-copy reading waits for its bars to be matched to the pages
+
+// The notes came from a cleaner copy with a different page layout: show the top-left corner of each of the pianist's
+// pages (where bar numbers are printed) with the first bar of that page, guessed by sharing the bars out evenly
+async function openBarsAsk(key, r) {
+  let score;
+  try { score = readScore(r.bytes); } catch { toast("The reader sent back sheet music the app couldn't use.", 4000); return; }
+  const bars = barNumbers(score), M = bars.length, P = state.count;
+  $("barsAskText").textContent = `The cleaner copy has ${plural(r.other.pages, "page")}, yours has ${P}, so its bars fall on different pages. Type the bar number printed at the start of each of your pages (the first bar on the page). The boxes are filled with a guess.`;
+  const grid = $("barsGrid");
+  grid.textContent = "";
+  const inputs = [];
+  for (let k = 1; k <= P; k++) {
+    const row = document.createElement("label");
+    row.className = "bars-row";
+    const pic = document.createElement("canvas");
+    pic.className = "bars-pic";
+    const cap = document.createElement("span");
+    cap.className = "bars-cap";
+    cap.textContent = `Page ${k} starts at bar`;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.autocomplete = "off";
+    input.value = bars[Math.min(M - 1, Math.round(((k - 1) * M) / P))] || String(k);
+    input.setAttribute("aria-label", `First bar on page ${k}`);
+    if (k === 1) { input.value = bars[0] || "1"; input.disabled = true; }
+    inputs.push(input);
+    row.append(pic, cap, input);
+    grid.append(row);
+    drawCorner(k, pic).catch(() => {});
+  }
+  const ask = $("barsAsk");
+  ask.hidden = false;
+  (inputs[1] || $("barsOk")).focus();
+  $("barsLater").onclick = () => { ask.hidden = true; };
+  $("barsOk").onclick = async () => {
+    const starts = inputs.slice(1).map((i) => parseInt(i.value, 10)).filter((x) => Number.isFinite(x) && x > 0);
+    if (starts.length !== P - 1 || starts.some((x, i) => i && x <= starts[i - 1])) { toast("Each page needs a bar number, larger than the page before's.", 3500); return; }
+    ask.hidden = true;
+    if (state.key !== key) return;
+    await addScore(r.bytes, r.name, { pageStarts: starts, firstPage: 1, quiet: true });
+    if (state.key !== key || !scoreSectionOf()) return;
+    await forgetLesson(`${key}|read`);
+    pendingMatch = null;
+    updateReading();
+    toast("Matched: tap Follow and play. (The bar numbers are under Sheet music options if you need to change them.)", 5000);
+  };
+}
+// the top-left part of a page, where the system's first bar number is printed
+async function drawCorner(n, canvas) {
+  const page = await state.pdf.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: 640 / base.width });
+  const full = document.createElement("canvas");
+  full.width = Math.round(vp.width);
+  full.height = Math.round(vp.height * 0.3);
+  const ctx = full.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, full.width, full.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  const w = Math.round(full.width * 0.42), h = full.height;
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d").drawImage(full, 0, 0, w, h, 0, 0, w, h);
+}
+function openHelpAt(id) {
+  openPanel("helpPanel");
+  const d = $(id);
+  if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 60); }
+}
+// A cleaner copy of the open piece: its notes are read, the pianist's own pages stay on screen
+async function readCleanerCopy(file) {
+  const key = state.key;
+  if (!key || !file) return;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let pages = 0;
+  try {
+    const lib = await loadPdfLib();
+    const doc = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    pages = doc.numPages;
+    doc.destroy();
+  } catch { toast(`Couldn't open ${file.name}. Check that it's a PDF.`, 3500); return; }
+  if (state.key !== key) return;
+  const name = (await loadMeta(key) || {}).name || state.name.replace(/\.pdf$/i, "");
+  const old = reader.of(key);
+  if (old && old.state === "failed") reader.forget(key);
+  await offerReading([{ key, name, bytes, other: { name: file.name, pages } }]);
+}
+
 // The Read the music button is also the reading's progress: once tapped it can't be tapped again, and shows how the
 // reading is going (sending, waiting in line, page 3 of 8, almost ready) with a brass bar filling up
 function updateReading() {
@@ -2517,12 +2622,20 @@ function updateReading() {
   $("readStop").hidden = !busy;
   $("readStatus").hidden = !failed;
   $("readText").textContent = failed ? readingText(r) : "";
+  const matching = !r && pendingMatch === state.key && !!state.key;
+  $("matchStatus").hidden = !matching;
+  if (matching) btn.hidden = true;
+  const hasMusic = !!scoreSectionOf();
+  $("cleanBtn").hidden = !state.pdf || busy || failed || matching || hasMusic;
+  $("readClean").disabled = busy || readAsking;
+  $("otherLabel").textContent = hasMusic ? "" : "Or";
+  $("otherLabel").hidden = hasMusic;
 }
 let readAsking = false; // between a tap and the reading being counted (the card, loading the PDF): more taps do nothing
 // pieces: [{ key, name, bytes }]
 async function startReading(pieces) {
   for (const p of pieces) {
-    try { await reader.start(p.key, p.name, p.bytes); }
+    try { await reader.start(p.key, p.name, p.bytes, p.other || null); }
     catch (err) { toast(err.message || String(err), 4500); return; }
   }
   toast(pieces.length > 1 ? `Reading ${pieces.length} pieces. Keep playing; each is ready in a minute or two.` : "Reading the music. Keep playing; it's ready in a minute or two.", 3500);
@@ -2533,8 +2646,9 @@ function offerReading(pieces) {
   if (testing) return; // automated tests (like the welcome tour): only the reading tests want the card
   if (always) return startReading(pieces);
   const ask = $("readAsk");
-  $("readAskTitle").textContent = pieces.length > 1 ? `Read the music in ${pieces.length} pieces?` : `Read the music in “${pieces[0].name}”?`;
-  $("readAskText").textContent = `ScoreAtlas can read the notes from ${pieces.length > 1 ? "these PDFs" : "this PDF"} so it can follow you and turn the pages, without teaching. It takes a minute or two${pieces.length > 1 ? " each" : ""}; you can keep playing meanwhile.`;
+  const other = pieces.length === 1 && pieces[0].other;
+  $("readAskTitle").textContent = other ? `Read the notes from “${other.name.replace(/\.pdf$/i, "")}”?` : pieces.length > 1 ? `Read the music in ${pieces.length} pieces?` : `Read the music in “${pieces[0].name}”?`;
+  $("readAskText").textContent = other ? `ScoreAtlas reads the notes from this cleaner copy and uses them to follow you in your own copy of “${pieces[0].name}”, which stays on screen. It takes a minute or two.` : `ScoreAtlas can read the notes from ${pieces.length > 1 ? "these PDFs" : "this PDF"} so it can follow you and turn the pages, without teaching. It takes a minute or two${pieces.length > 1 ? " each" : ""}; you can keep playing meanwhile.`;
   $("readAlways").checked = false;
   ask.hidden = false;
   $("readYes").focus();
@@ -2570,6 +2684,20 @@ $("readBtn").addEventListener("click", async () => {
   }
 });
 $("readCancel").addEventListener("click", () => { if (state.key) reader.forget(state.key); });
+$("cleanBtn").addEventListener("click", () => $("cleanInput").click());
+$("readClean").addEventListener("click", () => $("cleanInput").click());
+$("cleanAgain").addEventListener("click", () => $("cleanInput").click());
+$("cleanInput").addEventListener("change", async () => {
+  const file = $("cleanInput").files && $("cleanInput").files[0];
+  $("cleanInput").value = "";
+  if (file) await readCleanerCopy(file);
+});
+$("readWhy").addEventListener("click", () => openHelpAt("readHelp"));
+$("matchOpen").addEventListener("click", async () => {
+  const key = state.key, r = key && (await loadLesson(`${key}|read`));
+  if (r && r.other) openBarsAsk(key, r);
+  else { pendingMatch = null; updateReading(); }
+});
 $("readStop").addEventListener("click", () => { if (state.key) reader.forget(state.key); });
 /* ---------- Practice journal ---------- */
 async function showJournal() {
@@ -2971,6 +3099,7 @@ function closePanels(except) {
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("readAsk").hidden) $("readNo").click();
+  else if (!$("barsAsk").hidden) $("barsLater").click();
   else if (!$("noteInput").hidden) closeNoteInput();
   else if (!practiceMenu.hidden) practiceMenu.hidden = true;
   else if (!viewMenu.hidden) viewMenu.hidden = true;

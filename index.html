@@ -310,7 +310,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 0.6.0.3 · free · your music stays on this iPad (only PDFs you ask it to read go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 0.6.1 · free · your music stays on this iPad (only PDFs you ask it to read go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -355,6 +355,25 @@
           <li><b>Already have the sheet music?</b> MusicXML (.mxl, .musicxml) from MuseScore.com, Audiveris, Sibelius, Finale or Dorico: <b>Library → Add music</b>, pick the PDF and its file together (several pieces at once is fine), or, for the open piece, <b>Piece → Add sheet music</b>.</li>
           <li><b>Sheet music options</b>: tick only the parts you play (a choir or orchestra part is left out), type the page the music starts on (one movement of a longer PDF), or the first bar of each page if the file came from a different edition.</li>
         </ul>
+      </details>
+      <details id="readHelp"><summary>When the music can't be read</summary>
+        <p>When a reading fails, the Piece panel says why. What each reason means, and what helps:</p>
+        <dl class="help-reasons">
+          <dt>"No staff lines found on page …"</dt>
+          <dd>That page has no music the reader can see: a cover, a title page, a page of words or a photo, or a scan so faint the lines vanish. Take non-music pages out (Piece → <b>Edit pages</b>), then tap Try again. For a faint scan, scan it again darker.</dd>
+          <dt>"The staff lines are too small or blurry"</dt>
+          <dd>The scan has too few dots for the reader to see the lines apart: a phone photo from far away, or a scan made at low resolution. Scan at 300 dpi (in a scanning app, choose the highest quality), fill the page with the music, and keep it flat and straight.</dd>
+          <dt>"The reader got stuck on page …"</dt>
+          <dd>Something on that page confused it: often handwriting, stamps or stickers over the music, an unusual symbol, or a crooked or curled page. A cleaner copy usually works. If it's one odd page, take it out with Edit pages and read the rest.</dd>
+          <dt>"Reading took too long"</dt>
+          <dd>Very long or very dense scores (an orchestral score, a whole sonata in one PDF) can take longer than the reader allows. Read one movement at a time: Edit pages → Save as a copy with just those pages.</dd>
+          <dt>"The PDF is too big" or "too many pages"</dt>
+          <dd>The reader takes up to 60 pages and 40 MB. Split the PDF (Edit pages) or export it at a lower size.</dd>
+          <dt>No reason, or "Can't reach the reader"</dt>
+          <dd>Check the internet connection and tap Try again. If it keeps failing, try a cleaner copy, or tell us (Help → Support).</dd>
+        </dl>
+        <p><b>A cleaner copy</b> is often the quickest fix: under Piece, tap <b>Try a cleaner copy</b> (or "Have a cleaner copy of this piece?") and pick a sharper scan or a clean edition of the same music (IMSLP has free public-domain editions of most classical pieces). Your own pages, with your markings, stay on screen: only the notes come from the cleaner copy. If its pages are laid out differently, the app asks which bar starts each of your pages, with a picture of each page's corner where the bar numbers are printed.</p>
+        <p><b>Still not readable?</b> Add a MusicXML file from elsewhere (MuseScore.com, or a notation program), or <b>Teach</b> the piece: play it once while turning the pages yourself.</p>
       </details>
       <details><summary>Teaching a piece</summary>
         <p><b>Piece → Teach</b>, then play the piece (or any section) while turning pages yourself with the pedal or a tap. Tap <b>Done</b> at the top when finished. Teach more sections any time; they add up. <b>Forget</b> clears what a piece learned.</p>
@@ -426,6 +445,14 @@
         <div class="actions"><button id="readNo" class="btn" type="button">Not now</button><button id="readYes" class="btn primary" type="button">Read the music</button></div>
       </div>
     </div>
+    <div class="tour" id="barsAsk" hidden role="dialog" aria-modal="true" aria-labelledby="barsAskTitle">
+      <div class="tour-card bars-ask">
+        <h2 id="barsAskTitle">Match the bars to your pages</h2>
+        <p id="barsAskText"></p>
+        <div class="bars-grid" id="barsGrid"></div>
+        <div class="actions"><button id="barsLater" class="btn" type="button">Later</button><button id="barsOk" class="btn primary" type="button">Follow with these</button></div>
+      </div>
+    </div>
     <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-label="Welcome to ScoreAtlas">
       <div class="tour-card">
         <div class="tour-step"><span class="tour-icon"><svg class="i"><use href="#i-book"/></svg></span><h2>Welcome to ScoreAtlas</h2><p>Your sheet music on iPad, with pages that turn by themselves while you play.</p></div>
@@ -451,21 +478,35 @@
       <section class="group">
         <h3>Page turning</h3>
         <div class="lesson-row">
+          <span class="ready-chip" id="readyChip" hidden></span>
           <p class="lesson" id="lessonInfo"></p>
         </div>
         <div class="reading failed" id="readStatus" hidden>
           <p id="readText" role="status"></p>
-          <button id="readCancel" class="btn small quiet" type="button">Dismiss</button>
+          <div class="actions">
+            <button id="readClean" class="btn small" type="button">Try a cleaner copy</button>
+            <button id="readWhy" class="btn small" type="button">What can I do?</button>
+            <button id="readCancel" class="btn small quiet" type="button">Dismiss</button>
+          </div>
+        </div>
+        <div class="reading match" id="matchStatus" hidden>
+          <p>The notes from the cleaner copy are ready. Its pages differ from yours: match the bars to your pages to follow.</p>
+          <div class="actions"><button id="matchOpen" class="btn small primary" type="button">Match the bars</button></div>
         </div>
         <div class="actions">
           <button id="readBtn" class="btn small primary read-btn" type="button"><span class="read-fill" aria-hidden="true"></span><span class="read-label" id="readLabel" aria-live="polite">Read the music for me</span></button>
           <button id="readStop" class="btn small quiet" type="button" hidden>Cancel</button>
-          <button id="scoreBtn" class="btn small" type="button">Add sheet music</button>
+        </div>
+        <button id="cleanBtn" class="link-btn" type="button">Have a cleaner copy of this piece? Read the notes from it</button>
+        <div class="actions other-ways">
+          <span class="other-label" id="otherLabel">Or</span>
+          <button id="scoreBtn" class="btn small" type="button">Add a sheet music file</button>
           <button id="teachBtn" class="btn small" type="button" aria-pressed="false">Teach</button>
           <button id="forgetBtn" class="btn small quiet" type="button" hidden>Forget</button>
           <input id="scoreInput" type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
+          <input id="cleanInput" type="file" accept="application/pdf,.pdf" hidden>
         </div>
-        <p class="note"><b>Read the music for me</b> sends the PDF to ScoreAtlas's reader, which turns it into sheet music the app can follow (a minute or two; the PDF is deleted from the reader right after). Already have the sheet music (MusicXML from MuseScore or Audiveris)? Add it instead. Teach: play the piece, or any part of it, turning pages yourself.</p>
+        <p class="note" id="turnNote">Reading takes a minute or two, and the PDF is deleted from the reader right after. A cleaner copy (a sharper scan, or a clean edition such as one from IMSLP) can be read in its place: you keep your own pages on screen. Have a MusicXML file? Add it. Or Teach: play the piece once, turning pages yourself.</p>
         <details class="score-opts" id="scoreOpts" hidden>
           <summary>Sheet music options</summary>
           <fieldset id="partsBox" hidden>
@@ -480,6 +521,7 @@
           <input id="barsInput" type="text" inputmode="numeric" autocomplete="off" placeholder="for example 12, 27, 41">
           <p class="note">Only needed when the sheet music came from somewhere else or its pages don't match your PDF.</p>
           <div class="actions"><button id="applyBtn" class="btn small primary" type="button">Apply</button></div>
+          <p class="note">Not read well? <button id="cleanAgain" class="link-btn inline" type="button">Read the notes again from a cleaner copy</button></p>
         </details>
       </section>
 

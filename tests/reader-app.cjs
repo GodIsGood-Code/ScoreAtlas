@@ -23,6 +23,14 @@ const ORIGIN = 'http://localhost:8765';
     await new Promise((r) => setTimeout(r, 600));
   }
   const server = await serve(ROOT);
+  // stop the stand-in reader and wait until its port is free (the next one takes the same port)
+  const stopReader = async () => {
+    if (!readerProc || readerProc.exitCode !== null || readerProc.signalCode !== null) return;
+    const gone = new Promise((r) => readerProc.once('exit', r));
+    readerProc.kill();
+    await gone;
+    await new Promise((r) => setTimeout(r, 300));
+  };
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'pt-read-')), { viewport: { width: 1032, height: 1376 } });
   await ctx.addInitScript((u) => { try { localStorage.setItem('pt-reader-url', u); localStorage.setItem('pt-test-read', '1'); } catch {} }, READER);
   const page = ctx.pages()[0] || (await ctx.newPage());
@@ -86,7 +94,7 @@ const ORIGIN = 'http://localhost:8765';
   // ---------- "always read" remembered: the next PDF is read without asking ----------
   if (!process.env.READER) {
     // ---------- a reading that fails, then Cancel ----------
-    readerProc.kill();
+    await stopReader();
     readerProc = spawn(process.execPath, [path.join(ROOT, 'server/reader.mjs')], {
       env: { ...process.env, PORT: '8793', DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'reader-')), AUDIVERIS: path.join(__dirname, 'fake-audiveris.sh'), FAKE_FAIL: '1', FAKE_SLOW: '0.2', TRUST_PROXY: '0' },
       stdio: 'ignore',
@@ -100,10 +108,52 @@ const ORIGIN = 'http://localhost:8765';
     const noAsk = await page.waitForSelector('#readAsk:not([hidden])', { timeout: 2500 }).then(() => false, () => true);
     check('with "always read" on, the next PDF is read without asking', noAsk);
     if (await page.isHidden('#card')) await page.click('#helpBtn');
-    const failed = await page.waitForFunction(() => /couldn't read/.test(document.querySelector('#readText').textContent), null, { timeout: 30000 }).then(() => true, () => false);
+    const failed = await page.waitForFunction(() => /got stuck on page 2/.test(document.querySelector('#readText').textContent), null, { timeout: 30000 }).then(() => true, () => false);
     check('a failed reading says so, and the button says Try again', failed && await page.isEnabled('#readBtn') && /Try again/.test(await page.textContent('#readLabel')), await page.textContent('#readText'));
+    check('it offers a cleaner copy and the reasons', await page.isVisible('#readClean') && await page.isVisible('#readWhy'));
+    await page.screenshot({ path: path.join(__dirname, 'output/read-failed.png') });
+    await page.click('#readWhy');
+    const helpOpen = await page.waitForFunction(() => !document.getElementById('helpPanel').hidden && document.getElementById('readHelp').open, null, { timeout: 5000 }).then(() => true, () => false);
+    check('What can I do? opens the troubleshooting guide', helpOpen);
+    await page.keyboard.press('Escape');
+    if (await page.isHidden('#card')) await page.click('#helpBtn');
     await page.click('#readCancel');
     check('Dismiss clears it and the button comes back', await page.isHidden('#readStatus') && /Read the music for me/.test(await page.textContent('#readLabel')));
+
+    // ---------- read the notes from a cleaner copy (the reader works again) ----------
+    await stopReader();
+    readerProc = spawn(process.execPath, [path.join(ROOT, 'server/reader.mjs')], {
+      env: { ...process.env, PORT: '8793', DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'reader-')), AUDIVERIS: path.join(__dirname, 'fake-audiveris.sh'), FAKE_SLOW: '0.3', TRUST_PROXY: '0' },
+      stdio: 'ignore',
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    const pickClean = async (file, name) => page.evaluate(async ({ file, name }) => {
+      const bytes = await (await fetch(file)).arrayBuffer();
+      const dt = new DataTransfer(); dt.items.add(new File([bytes], name, { type: 'application/pdf' }));
+      const i = document.querySelector('#cleanInput'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+    }, { file, name });
+    check('the cleaner-copy link is offered for a piece without sheet music', await page.isVisible('#cleanBtn'));
+    // a cleaner copy with the same number of pages (3, like this scan): used as it is
+    await pickClean('tests/fixtures/scan-test.pdf', 'Clean edition.pdf');
+    const progress = await page.waitForFunction(() => /cleaner copy/.test(document.querySelector('#readLabel').textContent), null, { timeout: 10000 }).then(() => true, () => false);
+    check('the button says it is reading the cleaner copy', progress, await page.textContent('#readLabel'));
+    const used = await page.waitForFunction(() => /Sheet music: 16 measures/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 60000 }).then(() => true, () => false);
+    check('a cleaner copy with the same pages is used at once, the pianist\'s pages stay', used && (await page.evaluate(() => document.querySelector('#pageNum').value || document.querySelector('#pageNum').textContent)).endsWith('/ 3'), await page.textContent('#lessonInfo'));
+    // a cleaner copy laid out differently (4 pages for this 3-page scan): match the bars
+    await page.click('#scoreOpts summary').catch(() => {});
+    await pickClean('samples/warm-ups.pdf', 'Other edition.pdf');
+    const asked = await page.waitForSelector('#barsAsk:not([hidden])', { timeout: 60000 }).then(() => true, () => false);
+    const rows = await page.$$eval('.bars-row', (r) => r.length);
+    check('a cleaner copy with other pages asks which bar starts each page', asked && rows === 3, `${rows} pages`);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(__dirname, 'output/match-bars.png') });
+    const inputs = await page.$$('.bars-row input');
+    await inputs[1].fill('6');
+    await inputs[2].fill('11');
+    await page.click('#barsOk');
+    const matched = await page.waitForFunction(() => /Sheet music: 16 measures on 3 pages/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 60000 }).then(() => true, () => false);
+    const opts = await page.inputValue('#barsInput');
+    check('after matching, the sheet music follows the pianist\'s 3 pages with those bars', matched && /6, 11/.test(opts), `${await page.textContent('#lessonInfo')} · ${opts}`);
   }
 
   check('no page errors', errors.length === 0, errors.join(' | '));

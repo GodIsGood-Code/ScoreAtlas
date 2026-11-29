@@ -35,7 +35,7 @@ export const CONFIG = {
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "3"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "4"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting
@@ -81,7 +81,23 @@ async function pageCount(file) {
 function position(id) { const i = queue.indexOf(id); return i < 0 ? 0 : i + 1; }
 
 function publicJob(j) {
-  return { id: j.id, state: j.state, position: position(j.id), pages: j.pages, page: j.page, files: j.files, error: j.error || null };
+  return { id: j.id, state: j.state, position: position(j.id), pages: j.pages, page: j.page, files: j.files, error: j.error || null, reason: j.reason || null };
+}
+
+// Why a reading failed, from what Audiveris said along the way (only these signs are kept, never the music):
+// { code, pages } with code one of no-staves (no staff lines found: not sheet music, or very faint), low-res (staff
+// lines too close together: a small or blurry scan), page-error (Audiveris broke down on a page), timeout, unknown
+export function failureReason(signs, timedOut) {
+  if (timedOut) return { code: "timeout", pages: [] };
+  // (a one-page PDF's lines carry no page number: page 1)
+  const pagesWith = (re) => [...new Set(signs.filter((x) => re.test(x.text)).map((x) => x.page || 1))].sort((a, b) => a - b);
+  const lowRes = pagesWith(/too low interline/i);
+  if (lowRes.length) return { code: "low-res", pages: lowRes };
+  const noStaves = pagesWith(/No regularly spaced lines found|No significant black lines found|flagged as invalid|raw line clusters: 0 /i);
+  const broke = pagesWith(/Error in performing/);
+  if (broke.length) return { code: "page-error", pages: broke };
+  if (noStaves.length) return { code: "no-staves", pages: noStaves };
+  return { code: "unknown", pages: [] };
 }
 
 async function removeJob(id) {
@@ -121,9 +137,16 @@ function read(j) {
   const child = spawn(CONFIG.audiveris, ["-batch", "-export", "-output", outDir, path.join(j.dir, "in.pdf")], { cwd: j.dir, stdio: ["ignore", "pipe", "pipe"] });
   j.child = child;
   let tail = "";
+  j.signs = [];
   const onData = (buf) => {
     const s = buf.toString();
     tail = (tail + s).slice(-4000);
+    // the lines that explain a failure, with the page they're about ("[name#3]")
+    for (const line of s.split("\n")) {
+      if (!/too low interline|No regularly spaced lines|No significant black lines|flagged as invalid|Error in performing|raw line clusters: 0 /i.test(line)) continue;
+      const m = /#(\d+)\]/.exec(line);
+      if (j.signs.length < 50) j.signs.push({ page: m ? +m[1] : 0, text: line.slice(0, 300) });
+    }
     // Audiveris says "Loaded image #N" as it starts each page
     for (const m of s.matchAll(/Loaded image #(\d+)/g)) j.page = Math.max(j.page, +m[1]);
   };
@@ -150,6 +173,7 @@ function read(j) {
       } else {
         j.state = "failed";
         j.error = j.timedOut ? "Reading took too long." : "Audiveris couldn't read music in this PDF.";
+        j.reason = failureReason(j.signs, j.timedOut);
         if (code && !j.timedOut) console.log(`job failed (exit ${code}): ${tail.split("\n").slice(-3).join(" | ").slice(0, 300)}`);
       }
       j.page = j.pages;

@@ -237,6 +237,19 @@ function chooseBarlines(cands, want, left, right) {
 // to the lower staff's top line. Returns the groups if there are exactly as many as wanted, else null.
 function bySystemLine(gray, w, list, wanted) {
   if (list.length < wanted) return null;
+  const groups = joinedStaves(gray, w, list);
+  // stray single "staves" (five even lines of text or a ledger pattern) never join anything: drop them when that
+  // brings the count right
+  if (groups.length > wanted) {
+    const kept = groups.filter((g) => g.length > 1 || g[0].strong === false);
+    const multi = groups.filter((g) => g.length > 1);
+    if (multi.length === wanted && kept.length === wanted) return multi; // only weak, doubtful single staves dropped
+  }
+  return groups.length === wanted && groups.some((g) => g.length > 1) ? groups : null;
+}
+// Staves (top to bottom) in groups joined by an inked column near their left ends
+function joinedStaves(gray, w, list) {
+  if (!list.length) return [];
   const ext = list.map((st) => extent(gray, w, st));
   const joined = (i) => {
     const a = list[i], b = list[i + 1];
@@ -255,14 +268,7 @@ function bySystemLine(gray, w, list, wanted) {
     if (joined(i)) groups[groups.length - 1].push(list[i + 1]);
     else groups.push([list[i + 1]]);
   }
-  // stray single "staves" (five even lines of text or a ledger pattern) never join anything: drop them when that
-  // brings the count right
-  if (groups.length > wanted) {
-    const kept = groups.filter((g) => g.length > 1 || g[0].strong === false);
-    const multi = groups.filter((g) => g.length > 1);
-    if (multi.length === wanted && kept.length === wanted) return multi; // only weak, doubtful single staves dropped
-  }
-  return groups.length === wanted && groups.some((g) => g.length > 1) ? groups : null;
+  return groups;
 }
 
 export function findMeasures(gray, w, h, counts) {
@@ -415,4 +421,4 @@ export function findMeasuresByCount(gray, w, h, total) {
 }
 
 // for tests and troubleshooting
-export const __test = { staffLines, staves, extent, bySystemLine };
+export const __test = { staffLines, staves, extent, bySystemLine, joinedStaves };

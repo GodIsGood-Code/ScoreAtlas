@@ -134,10 +134,25 @@ for a full guide.</p>
 <p>Add its PDF (Library → Add music). ScoreAtlas offers to read the music for you: tap Read the music. In a minute or two the
 sheet music is added and Follow is ready. You can keep using the app meanwhile, or close it: the reading carries on and is added
 the next time you open the piece.</p></details>
-<details><summary>The reading failed, or Follow gets lost in some places.</summary>
-<p>The reader does best with clear, straight scans. Very faint, crooked or handwritten pages, and some complex scores, can be
-misread. You can try a cleaner scan, add sheet music from elsewhere (MuseScore.com offers MusicXML downloads), or tap Teach and
-play the piece once while turning the pages yourself: ScoreAtlas then remembers where to turn.</p></details>
+<details><summary>The reading failed. Why, and what can I do?</summary>
+<p>When a reading fails, the app says why (tap <b>What can I do?</b> under Piece for the full guide):</p>
+<ul>
+<li><b>No staff lines found on a page:</b> a cover, title or text page, a photo, or a very faint scan. Take non-music pages
+out with Edit pages and try again; scan faint pages darker.</li>
+<li><b>Staff lines too small or blurry:</b> a low-resolution scan or a distant phone photo. Scan at 300 dpi, fill the page
+with the music, keep it flat and straight.</li>
+<li><b>The reader got stuck on a page:</b> handwriting, stamps or stickers over the music, or a curled page. A cleaner copy
+usually works, or take that page out.</li>
+<li><b>Took too long:</b> a very long or dense score. Read one movement at a time (Edit pages → Save as a copy).</li>
+</ul>
+<p><b>Try a cleaner copy:</b> pick a sharper scan or a clean edition of the same music (IMSLP has free public-domain
+editions of most classical pieces). Your own pages and markings stay on screen; only the notes come from the cleaner copy.
+If its pages are laid out differently, the app asks which bar starts each of your pages, showing each page's corner where
+the bar numbers are printed. Or add a MusicXML file, or Teach the piece: play it once while turning the pages yourself.</p></details>
+<details><summary>Follow gets lost in some places.</summary>
+<p>The reader can misread a few bars on a difficult scan. A cleaner copy (Piece → Sheet music options → Read the notes
+again from a cleaner copy) usually helps; Teach is the backup for pieces that won't read well. Settings → Turn pages
+earlier or later adjusts the timing.</p></details>
 <details><summary>The app doesn't turn pages when I play.</summary>
 <p>Each piece needs its sheet music (read by ScoreAtlas, or a MusicXML file you add) or one taught playthrough. Tap Piece to
 see which it has. Then tap Follow and play.</p></details>

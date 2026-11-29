@@ -41,13 +41,14 @@ export class Reader {
   of(key) { return this.jobs.find((j) => j.key === key) || null; }
   get active() { return this.jobs.filter((j) => j.state !== "failed"); }
 
-  async start(key, name, pdfBytes) {
+  // other: { name, pages } when the PDF sent is a cleaner copy of the piece, not the PDF the pianist reads from
+  async start(key, name, pdfBytes, other = null) {
     const old = this.of(key);
     if (old && old.state !== "failed") return old; // already sending or being read: a second tap does nothing
     if (old) this.forget(key);
     // counted at once, before the upload (which takes a few seconds), so the button shows progress straight away and
     // nothing can start a second reading of this piece meanwhile
-    const job = { key, name, id: null, state: "sending", page: 0, pages: 0, position: 0, started: Date.now(), misses: 0 };
+    const job = { key, name, id: null, state: "sending", page: 0, pages: 0, position: 0, started: Date.now(), misses: 0, other };
     this.jobs.push(job);
     this.save();
     const fail = (msg) => { this.jobs = this.jobs.filter((x) => x !== job); this.save(); throw new Error(msg); };
@@ -92,7 +93,7 @@ export class Reader {
         if (res.status === 404) { Object.assign(j, { state: "failed", error: "The reading was lost on the server (it may have restarted). Try again." }); continue; }
         if (!res.ok) continue;
         Object.assign(j, { page: s.page, pages: s.pages, position: s.position });
-        if (s.state === "failed") { Object.assign(j, { state: "failed", error: s.error || "Audiveris couldn't read this PDF." }); continue; }
+        if (s.state === "failed") { Object.assign(j, { state: "failed", error: s.error || "Audiveris couldn't read this PDF.", reason: s.reason || null }); continue; }
         if (s.state === "done") {
           j.state = "fetching";
           const files = [];
@@ -124,12 +125,13 @@ export class Reader {
 // A short status for the library and the Piece panel
 export function readingText(j) {
   if (!j) return "";
-  if (j.state === "failed") return j.error || "Couldn't read the music.";
+  if (j.state === "failed") return failureText(j);
   if (j.state === "fetching") return "Almost ready…";
   if (j.state === "sending") return "Sending the PDF…";
   if (j.state === "queued") return j.position > 1 ? `Waiting to be read (${j.position - 1} ahead)…` : "Waiting to be read…";
-  if (j.page) return `Reading the music: page ${Math.min(j.page, j.pages)} of ${j.pages}…`;
-  return "Reading the music…";
+  const what = j.other ? "Reading the cleaner copy" : "Reading the music";
+  if (j.page) return `${what}: page ${Math.min(j.page, j.pages)} of ${j.pages}…`;
+  return `${what}…`;
 }
 
 // How far along a reading is, 0 to 1 (null while waiting or sending: no way to tell yet)
@@ -138,4 +140,19 @@ export function readingShare(j) {
   if (j.state === "fetching") return 1;
   if (j.state === "reading" && j.pages) return Math.max(0.04, Math.min(1, (Math.max(1, j.page) - 0.5) / j.pages));
   return null;
+}
+
+// Why a reading failed, in plain words, from the reason the reader sends back (server/reader.mjs failureReason)
+const pagesText = (pages) => !pages || !pages.length ? "" : pages.length === 1 ? ` on page ${pages[0]}` : pages.length <= 4 ? ` on pages ${pages.slice(0, -1).join(", ")} and ${pages[pages.length - 1]}` : ` on ${pages.length} pages`;
+export function failureText(j) {
+  const r = j.reason, on = r ? pagesText(r.pages) : "";
+  const copy = j.other ? "the cleaner copy" : "this PDF";
+  if (!r) return j.error || `Couldn't read the music in ${copy}.`;
+  switch (r.code) {
+    case "no-staves": return `The reader found no staff lines${on}. If that's a cover or a page of words, take it out (Edit pages) and try again; if it's music, the scan may be too faint.`;
+    case "low-res": return `The staff lines${on} are too small or blurry for the reader. A sharper scan (300 dpi) or a cleaner copy usually works.`;
+    case "page-error": return `The reader got stuck${on}: something there confused it. A cleaner copy usually works, or take that page out (Edit pages).`;
+    case "timeout": return `Reading ${copy} took too long: it may be very long or very dense. Try a shorter part (Edit pages can make a copy with fewer pages).`;
+    default: return `The reader couldn't make out the music in ${copy}. A cleaner, straighter copy usually works.`;
+  }
 }

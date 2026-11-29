@@ -17,10 +17,32 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · **0.6.0.3** (start flicker, bar boxes, loops, Count on Me; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · **0.6.1** (cleaner copies, failure reasons, UI pass; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **0.6.1:** owner: Audiveris couldn't read their Schumann PDF; they want to send a cleaner PDF instead, see why a
+  reading failed, a troubleshooting page, and the best possible UI. **Failure reasons**: the reader keeps the log
+  lines that explain a failure (`j.signs`: too low interline, no regularly spaced / significant black lines, flagged as
+  invalid, raw line clusters: 0, Error in performing; page from "[name#N]", page 1 for a one-page PDF) and
+  `failureReason` → `{ code: no-staves|low-res|page-error|timeout|unknown, pages }` in `GET /v1/jobs/:id` (`reason`);
+  checked on real Audiveris failures (a tiny scan: no-staves; a page of words: low-res; the old Count on Me crash:
+  page-error). Reader VERSION 4. App: `failureText` (reader.js) in plain words; the failure box offers **Try a cleaner
+  copy**, **What can I do?** (`openHelpAt("readHelp")`: Help → "When the music can't be read", each reason with what
+  helps; same on the support page) and Dismiss; the button says Try again. **Cleaner copy** (`#cleanBtn` link under
+  the button for pieces without sheet music, `#readClean` on failure, `#cleanAgain` in Sheet music options; hidden
+  `#cleanInput`): `readCleanerCopy` counts its pages with PDF.js and sends it with `other: { name, pages }`
+  (`Reader.start(key, name, bytes, other)`, kept on the job and in `<key>|read`); progress says "Reading the cleaner
+  copy". Same page count → added as it is; otherwise `openBarsAsk`: the "Match the bars to your pages" card shows the
+  top-left corner of each of the pianist's pages (`drawCorner`) with the first bar, guessed by sharing the bars out
+  evenly; Follow with these → `addScore(..., { pageStarts })`; Later → `pendingMatch` and the `#matchStatus` box
+  ("Match the bars"). (Counting barlines on the pianist's pages to guess better was tried and dropped: stems in choir
+  scores counted as barlines, pages off by up to 55.) **UI pass**: Piece panel status chip (`#readyChip`: Ready to
+  follow / Not ready yet), the note under the buttons depends on readiness (`#turnNote`), "Or" row for the other ways
+  (Add a sheet music file, Teach), library cards wider (280 px) with Rename/Remove side by side. Tests: reader-app
+  (stand-in fails "on page 2", the guide opens, a same-pages cleaner copy, a 4-page copy for a 3-page piece matched
+  with 6, 11); the stand-in reader in tests now waits for the old one to exit (a leftover held the port).
+  Version 0.6.1, iPad build 8.
 - **0.6.0.3:** the owner's 0.6.0.2 test (Encourage One Another read by the server and followed well on a run-through;
   Count on Me not read; memo of the run-through, files kept only in the scratchpad). **Count on Me**: Audiveris 5.9.0
   crashed in `MetronomeInter.create` (IndexOutOfBounds: a tempo marking whose "=" is in the line's first word makes
