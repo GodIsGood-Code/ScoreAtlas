@@ -13,7 +13,7 @@ import { LibraryUI } from "./library.js";
 import { Metronome, TempoLadder, tempoName } from "./metronome.js";
 import { PageEditor, remapMarks } from "./pages.js";
 import { pairFiles } from "./importer.js";
-import { Reader, readingText } from "./reader.js";
+import { Reader, readingText, readingShare } from "./reader.js";
 import { troubleSpots, troubleText } from "./engine/trouble.js";
 import { synthesize } from "./engine/synth.js";
 import { renderJournal } from "./journal.js";
@@ -2473,16 +2473,24 @@ async function applyRead(key) {
   if (scoreSectionOf()) toast(`The music is read: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
   else toast("The reader sent back sheet music the app couldn't use. Try Teach instead.", 5000);
 }
+// The Read the music button is also the reading's progress: once tapped it can't be tapped again, and shows how the
+// reading is going (sending, waiting in line, page 3 of 8, almost ready) with a brass bar filling up
 function updateReading() {
   const r = state.key ? reader.of(state.key) : null;
-  const box = $("readStatus");
-  box.hidden = !r;
-  box.classList.toggle("failed", !!(r && r.state === "failed"));
-  $("readText").textContent = readingText(r);
-  $("readRetry").hidden = !(r && r.state === "failed");
-  $("readCancel").textContent = r && r.state === "failed" ? "Dismiss" : "Cancel";
-  $("readBtn").hidden = !state.pdf || !!r || !!scoreSectionOf();
+  const btn = $("readBtn"), busy = !!(r && r.state !== "failed"), failed = !!(r && r.state === "failed");
+  btn.hidden = !state.pdf || (!r && !!scoreSectionOf());
+  btn.disabled = busy || readAsking;
+  btn.classList.toggle("busy", busy);
+  btn.classList.toggle("primary", !busy);
+  const share = readingShare(r);
+  btn.style.setProperty("--p", share === null ? "0" : String(share));
+  btn.classList.toggle("waiting", busy && share === null);
+  $("readLabel").textContent = busy ? readingText(r) : failed ? "Try again" : "Read the music for me";
+  $("readStop").hidden = !busy;
+  $("readStatus").hidden = !failed;
+  $("readText").textContent = failed ? readingText(r) : "";
 }
+let readAsking = false; // between a tap and the reading being counted (the card, loading the PDF): more taps do nothing
 // pieces: [{ key, name, bytes }]
 async function startReading(pieces) {
   for (const p of pieces) {
@@ -2502,30 +2510,39 @@ function offerReading(pieces) {
   $("readAlways").checked = false;
   ask.hidden = false;
   $("readYes").focus();
-  const done = (yes) => {
-    ask.hidden = true;
-    $("readYes").onclick = $("readNo").onclick = null;
-    if (yes && $("readAlways").checked) { try { localStorage.setItem("pt-read-always", "1"); } catch {} }
-    if (yes) startReading(pieces);
-  };
-  $("readYes").onclick = () => done(true);
-  $("readNo").onclick = () => done(false);
+  // resolves once the pianist has answered (and the readings have started)
+  return new Promise((resolve) => {
+    const done = async (yes) => {
+      ask.hidden = true;
+      $("readYes").onclick = $("readNo").onclick = null;
+      if (yes && $("readAlways").checked) { try { localStorage.setItem("pt-read-always", "1"); } catch {} }
+      if (yes) await startReading(pieces);
+      resolve();
+    };
+    $("readYes").onclick = () => done(true);
+    $("readNo").onclick = () => done(false);
+  });
 }
 $("readBtn").addEventListener("click", async () => {
-  if (!state.key) return;
-  const piece = await loadPiece(state.key);
-  if (!piece) { toast("Open the piece from the Library first.", 3000); return; }
-  offerReading([{ key: state.key, name: (await loadMeta(state.key) || {}).name || state.name.replace(/\.pdf$/i, ""), bytes: piece.bytes }]);
+  const key = state.key;
+  if (!key || readAsking) return;
+  const r = reader.of(key);
+  if (r && r.state !== "failed") return; // already being read
+  readAsking = true;
+  updateReading();
+  try {
+    const piece = await loadPiece(key);
+    if (!piece) { toast("Open the piece from the Library first.", 3000); return; }
+    const name = (r && r.name) || (await loadMeta(key) || {}).name || state.name.replace(/\.pdf$/i, "");
+    if (r) { reader.forget(key); await startReading([{ key, name, bytes: piece.bytes }]); } // Try again: no need to ask again
+    else await offerReading([{ key, name, bytes: piece.bytes }]);
+  } finally {
+    readAsking = false;
+    updateReading();
+  }
 });
 $("readCancel").addEventListener("click", () => { if (state.key) reader.forget(state.key); });
-$("readRetry").addEventListener("click", async () => {
-  const key = state.key, piece = key && (await loadPiece(key));
-  if (!piece) return;
-  const name = (reader.of(key) || {}).name || state.name;
-  reader.forget(key);
-  startReading([{ key, name, bytes: piece.bytes }]);
-});
-
+$("readStop").addEventListener("click", () => { if (state.key) reader.forget(state.key); });
 /* ---------- Practice journal ---------- */
 async function showJournal() {
   const sec = scoreSectionOf();

@@ -67,13 +67,16 @@ if (!REAL) {
   delete process.env.FAKE_FAIL;
   // queue: one at a time
   process.env.FAKE_SLOW = "1";
-  const a = await (await send(pdf, "A.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
-  const b = await (await send(pdf, "B.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
+  const variant = (n) => Buffer.concat([pdf, Buffer.from(`\n% copy ${n}\n`)]); // a different file each time
+  const a = await (await send(variant("A"), "A.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
+  const b = await (await send(variant("B"), "B.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
   check("a second piece waits its turn", b.position === 1 || b.state === "queued", JSON.stringify(b));
+  const again = await (await send(variant("B"), "B.pdf", { "X-ScoreAtlas-Device": "dev-2" })).json();
+  check("the same PDF sent twice from one iPad is one reading", again.id === b.id, `${again.id} vs ${b.id}`);
   // the daily limit (4 per device)
-  r = await send(pdf, "C.pdf", { "X-ScoreAtlas-Device": "dev-2" });
-  const r2 = await send(pdf, "D.pdf", { "X-ScoreAtlas-Device": "dev-2" });
-  const r3 = await send(pdf, "E.pdf", { "X-ScoreAtlas-Device": "dev-2" });
+  r = await send(variant("C"), "C.pdf", { "X-ScoreAtlas-Device": "dev-2" });
+  const r2 = await send(variant("D"), "D.pdf", { "X-ScoreAtlas-Device": "dev-2" });
+  const r3 = await send(variant("E"), "E.pdf", { "X-ScoreAtlas-Device": "dev-2" });
   check("the daily limit holds (4 a day for this iPad)", r.status === 202 && r2.status === 202 && r3.status === 429, `${r.status} ${r2.status} ${r3.status}`);
   await until(b.id, 20000);
   delete process.env.FAKE_SLOW;

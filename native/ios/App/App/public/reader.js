@@ -20,6 +20,17 @@ export class Reader {
     Object.assign(this, { onReady, onChange, url, every });
     this.jobs = [];
     try { this.jobs = JSON.parse(localStorage.getItem(LIST) || "[]"); } catch {}
+    // an upload the app was closed during never reached the server
+    for (const j of this.jobs) if (j.state === "sending") Object.assign(j, { state: "failed", error: "Sending the PDF was interrupted. Try again." });
+    // one reading per piece (versions before 0.6.0.2 could start several): keep the newest, and tell the server to drop
+    // the others so they don't hold up the queue
+    const keep = new Map();
+    for (const j of this.jobs) {
+      const k = keep.get(j.key);
+      if (!k || (j.started || 0) > (k.started || 0)) keep.set(j.key, j);
+    }
+    for (const j of this.jobs) if (keep.get(j.key) !== j && j.id && j.state !== "failed") fetch(`${this.url}/v1/jobs/${j.id}`, { method: "DELETE" }).catch(() => {});
+    if (keep.size !== this.jobs.length) { this.jobs = [...keep.values()]; try { localStorage.setItem(LIST, JSON.stringify(this.jobs)); } catch {} }
     this.timer = 0;
     if (this.jobs.some((j) => j.state === "queued" || j.state === "reading" || j.state === "fetching")) this.schedule(500);
   }
@@ -32,8 +43,14 @@ export class Reader {
 
   async start(key, name, pdfBytes) {
     const old = this.of(key);
-    if (old && old.state !== "failed") return old;
+    if (old && old.state !== "failed") return old; // already sending or being read: a second tap does nothing
     if (old) this.forget(key);
+    // counted at once, before the upload (which takes a few seconds), so the button shows progress straight away and
+    // nothing can start a second reading of this piece meanwhile
+    const job = { key, name, id: null, state: "sending", page: 0, pages: 0, position: 0, started: Date.now(), misses: 0 };
+    this.jobs.push(job);
+    this.save();
+    const fail = (msg) => { this.jobs = this.jobs.filter((x) => x !== job); this.save(); throw new Error(msg); };
     let res, body;
     try {
       res = await fetch(`${this.url}/v1/read?name=${encodeURIComponent(name)}`, {
@@ -41,11 +58,11 @@ export class Reader {
       });
       body = await res.json().catch(() => ({}));
     } catch {
-      throw new Error("Can't reach the ScoreAtlas reader. Check the internet connection and try again.");
+      return fail("Can't reach the ScoreAtlas reader. Check the internet connection and try again.");
     }
-    if (res.status !== 202) throw new Error(body.error || `The reader said no (${res.status}).`);
-    const job = { key, name, id: body.id, state: body.state, page: 0, pages: body.pages, position: body.position, started: Date.now(), misses: 0 };
-    this.jobs.push(job);
+    if (res.status !== 202) return fail(body.error || `The reader said no (${res.status}).`);
+    if (!this.jobs.includes(job)) { fetch(`${this.url}/v1/jobs/${body.id}`, { method: "DELETE" }).catch(() => {}); return null; } // cancelled meanwhile
+    Object.assign(job, { id: body.id, state: body.state, pages: body.pages, position: body.position });
     this.save();
     this.schedule(this.every);
     return job;
@@ -109,7 +126,16 @@ export function readingText(j) {
   if (!j) return "";
   if (j.state === "failed") return j.error || "Couldn't read the music.";
   if (j.state === "fetching") return "Almost ready…";
+  if (j.state === "sending") return "Sending the PDF…";
   if (j.state === "queued") return j.position > 1 ? `Waiting to be read (${j.position - 1} ahead)…` : "Waiting to be read…";
   if (j.page) return `Reading the music: page ${Math.min(j.page, j.pages)} of ${j.pages}…`;
   return "Reading the music…";
+}
+
+// How far along a reading is, 0 to 1 (null while waiting or sending: no way to tell yet)
+export function readingShare(j) {
+  if (!j || j.state === "failed") return null;
+  if (j.state === "fetching") return 1;
+  if (j.state === "reading" && j.pages) return Math.max(0.04, Math.min(1, (Math.max(1, j.page) - 0.5) / j.pages));
+  return null;
 }

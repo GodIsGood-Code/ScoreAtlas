@@ -17,10 +17,20 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · **0.6.0.1** (new logo and website; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · **0.6.0.2** (one reading per piece; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **0.6.0.2:** owner (first time on the iPad app): tapping Read the music for me several times queued the piece
+  several times. Cause: the reading was only counted once the upload (a few seconds) had finished, so the button
+  stayed tappable and each tap (with "always read" on) POSTed again. Fixes: `Reader.start` counts the job at once
+  (`state: "sending"`, no id; a second start for the key returns it), the constructor keeps one job per piece (the
+  newest; the others DELETEd on the server) and marks an interrupted "sending" as failed; **the button is the
+  progress** (`#readBtn` with `.read-fill` scaled by `--p` from `readingShare`, `#readLabel` "Sending the PDF…" /
+  "Waiting to be read" / "page 3 of 8" / "Almost ready", disabled while busy or while the card is open
+  (`readAsking`); `#readStop` Cancel beside it; on failure the button says Try again and `#readStatus` shows the
+  error with Dismiss; `#readRetry` gone); the server reuses a queued/reading job for the same PDF (sha256) from the
+  same sender. Tests: reader-server (twin), reader-app (ten taps, one reading). iPad build 6.
 - **0.6.0.1:** the owner asked for the most aesthetic website possible, a logo with an atlas, and complicated classical
   music in the hero instead of the Warm-ups. **Logo** (`icons/logo.svg`): an eighth note whose head is a brass globe
   (meridians, parallels, a faint orbit) on deep ink; `tools/make_icons.cjs` (Chromium) renders every icon from it

@@ -310,7 +310,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 0.6.0.1 · free · your music stays on this iPad (only PDFs you ask it to read go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 0.6.0.2 · free · your music stays on this iPad (only PDFs you ask it to read go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -453,14 +453,13 @@
         <div class="lesson-row">
           <p class="lesson" id="lessonInfo"></p>
         </div>
-        <div class="reading" id="readStatus" hidden>
-          <span class="reading-dot" aria-hidden="true"></span>
+        <div class="reading failed" id="readStatus" hidden>
           <p id="readText" role="status"></p>
-          <button id="readRetry" class="btn small" type="button" hidden>Try again</button>
-          <button id="readCancel" class="btn small quiet" type="button">Cancel</button>
+          <button id="readCancel" class="btn small quiet" type="button">Dismiss</button>
         </div>
         <div class="actions">
-          <button id="readBtn" class="btn small primary" type="button">Read the music for me</button>
+          <button id="readBtn" class="btn small primary read-btn" type="button"><span class="read-fill" aria-hidden="true"></span><span class="read-label" id="readLabel" aria-live="polite">Read the music for me</span></button>
+          <button id="readStop" class="btn small quiet" type="button" hidden>Cancel</button>
           <button id="scoreBtn" class="btn small" type="button">Add sheet music</button>
           <button id="teachBtn" class="btn small" type="button" aria-pressed="false">Teach</button>
           <button id="forgetBtn" class="btn small quiet" type="button" hidden>Forget</button>

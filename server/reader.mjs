@@ -207,8 +207,13 @@ async function handleRead(req, res, url) {
   if (pages > CONFIG.maxPages) return fail(413, `That PDF has ${pages} pages; the reader takes up to ${CONFIG.maxPages}.`);
   const device = String(req.headers["x-scoreatlas-device"] || "").slice(0, 64);
   const who = [`ip:${hash(clientIp(req))}`, ...(device ? [`dev:${hash(device)}`] : [])];
+  // the same PDF from the same iPad while it's still waiting or being read (a button tapped twice): the same reading
+  const sum = createHash("sha256").update(await fs.readFile(file)).digest("hex");
+  const sender = who[who.length - 1];
+  const twin = [...jobs.values()].find((x) => x.sum === sum && x.sender === sender && (x.state === "queued" || x.state === "reading"));
+  if (twin) { await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); return json(res, 202, publicJob(twin)); }
   if (!allow(who, pages)) return fail(429, "You've read a lot of music today. Try again tomorrow.");
-  const j = { id, dir, name: safeName(url.searchParams.get("name")), pages, page: 0, state: "queued", files: [], created: Date.now() };
+  const j = { id, dir, name: safeName(url.searchParams.get("name")), pages, page: 0, state: "queued", files: [], created: Date.now(), sum, sender };
   jobs.set(id, j);
   queue.push(id);
   pump();

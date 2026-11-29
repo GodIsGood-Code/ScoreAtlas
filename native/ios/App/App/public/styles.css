@@ -624,3 +624,12 @@ a.btn { text-decoration: none; }
 .reading.failed .reading-dot { display: none; }
 .lib-reading { display: block; font-size: 13px; font-weight: 700; color: var(--brass-strong); }
 .lib-reading.failed { color: var(--muted); font-weight: 400; }
+
+/* the Read the music button doubles as the reading's progress */
+.read-btn { position: relative; overflow: hidden; isolation: isolate; }
+.read-btn .read-fill { position: absolute; inset: 0; z-index: -1; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--brass); opacity: .28; transition: transform .6s ease; }
+.read-btn.busy { background: var(--brass-wash); border-color: var(--brass); color: var(--brass-strong); opacity: 1; cursor: default; font-variant-numeric: tabular-nums; }
+.read-btn.busy:disabled { opacity: 1; }
+.read-btn.waiting .read-fill { transform: none; opacity: .18; background: linear-gradient(90deg, transparent 0%, var(--brass) 50%, transparent 100%); background-size: 50% 100%; background-repeat: no-repeat; animation: readSweep 1.6s ease-in-out infinite; }
+@keyframes readSweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .read-btn.waiting .read-fill { animation: none; background: var(--brass); opacity: .12; } }

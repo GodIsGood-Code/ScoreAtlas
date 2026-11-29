@@ -43,12 +43,12 @@ const ORIGIN = 'http://localhost:8765';
   await page.click('#readYes');
   check('the card closes and reading starts', await page.isHidden('#readAsk'));
   if (await page.isHidden('#card')) await page.click('#helpBtn');
-  const showing = await page.waitForFunction(() => /Reading the music|Waiting to be read|Almost ready/.test(document.querySelector('#readText').textContent), null, { timeout: 15000 }).then(() => true, () => false);
-  check('the Piece panel shows the reading', showing && await page.isVisible('#readStatus') && await page.isHidden('#readBtn'), await page.textContent('#readText'));
+  const showing = await page.waitForFunction(() => /Sending|Reading the music|Waiting to be read|Almost ready/.test(document.querySelector('#readLabel').textContent), null, { timeout: 15000 }).then(() => true, () => false);
+  check('the button becomes the progress, and can\'t be tapped again', showing && await page.isVisible('#readBtn') && await page.isDisabled('#readBtn') && await page.isVisible('#readStop'), await page.textContent('#readLabel'));
   await page.screenshot({ path: path.join(__dirname, 'output/reading.png') });
   const ready = await page.waitForFunction(() => /Sheet music: 16 measures/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 240000 }).then(() => true, () => false);
   check('the sheet music arrives and is added', ready, await info());
-  check('Follow is ready, and the reading line is gone', (await page.getAttribute('#followBtn', 'data-ready')) === 'true' && await page.isHidden('#readStatus'));
+  check('Follow is ready, and the button is gone', (await page.getAttribute('#followBtn', 'data-ready')) === 'true' && await page.isHidden('#readBtn') && await page.isHidden('#readStop'));
   check('the measures are found on the pages', (await page.evaluate(() => window.pageTurner.layoutOnPage().length)) >= 6);
 
   // ---------- read from the Piece panel, then reload while it's being read ----------
@@ -61,11 +61,17 @@ const ORIGIN = 'http://localhost:8765';
   await page.waitForSelector('#readAsk:not([hidden])', { timeout: 10000 });
   await page.click('#readNo');
   if (await page.isHidden('#card')) await page.click('#helpBtn');
-  check('Not now leaves the button in the Piece panel', await page.isVisible('#readBtn'));
+  check('Not now leaves the button in the Piece panel', await page.isVisible('#readBtn') && await page.isEnabled('#readBtn'));
   await page.click('#readBtn');
   await page.check('#readAlways');
   await page.click('#readYes');
-  await page.waitForFunction(() => /Reading|Waiting/.test(document.querySelector('#readText').textContent), null, { timeout: 15000 }).catch(() => {});
+  // tapping again and again (the owner's iPad queued the same piece many times): still one reading
+  for (let i = 0; i < 6; i++) await page.evaluate(() => document.getElementById('readBtn').click());
+  await page.waitForFunction(() => /Reading|Waiting/.test(document.querySelector('#readLabel').textContent), null, { timeout: 15000 }).catch(() => {});
+  for (let i = 0; i < 4; i++) await page.evaluate(() => document.getElementById('readBtn').click());
+  const jobs = await page.evaluate(() => JSON.parse(localStorage.getItem('pt-reading') || '[]').length);
+  const queued = await (await fetch(`${READER}/v1/health`)).json();
+  check('tapping Read again and again starts one reading', jobs === 1 && queued.queued + queued.reading <= 1, `${jobs} in the app, server: ${JSON.stringify(queued)}`);
   await page.keyboard.press('Escape');
   await page.click('#libraryBtn');
   await page.waitForSelector('.lib-piece');
@@ -95,9 +101,9 @@ const ORIGIN = 'http://localhost:8765';
     check('with "always read" on, the next PDF is read without asking', noAsk);
     if (await page.isHidden('#card')) await page.click('#helpBtn');
     const failed = await page.waitForFunction(() => /couldn't read/.test(document.querySelector('#readText').textContent), null, { timeout: 30000 }).then(() => true, () => false);
-    check('a failed reading says so, with Try again', failed && await page.isVisible('#readRetry'), await page.textContent('#readText'));
+    check('a failed reading says so, and the button says Try again', failed && await page.isEnabled('#readBtn') && /Try again/.test(await page.textContent('#readLabel')), await page.textContent('#readText'));
     await page.click('#readCancel');
-    check('Dismiss clears it and the button comes back', await page.isHidden('#readStatus') && await page.isVisible('#readBtn'));
+    check('Dismiss clears it and the button comes back', await page.isHidden('#readStatus') && /Read the music for me/.test(await page.textContent('#readLabel')));
   }
 
   check('no page errors', errors.length === 0, errors.join(' | '));
