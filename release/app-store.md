@@ -19,7 +19,7 @@ subtitle 29/30, promotional text 165/170, description under 4,000, keywords 94/1
 | Support URL | https://atlas619.com/support.html | |
 | Marketing URL (optional) | https://atlas619.com | |
 | Privacy Policy URL | https://atlas619.com/privacy.html | |
-| Bundle ID | com.atlas619.scoreatlas | |
+| Bundle ID | com.atlas619.scoreatlas.ipad | |
 
 ## Promotional text (170 characters; can be changed any time without a new review)
 

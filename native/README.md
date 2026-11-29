@@ -27,7 +27,7 @@ uncommitted.)
    time, Xcode downloads Capacitor (a minute; you'll see "Fetching" at the top).
 5. Connect the iPad with its cable. Trust the computer on the iPad if it asks.
 6. In Xcode, click **App** in the left list (blue icon) → **Signing & Capabilities** → **Team**: pick your name. If it
-   says the bundle identifier is taken, tell Claude (the app's ID is `com.atlas619.scoreatlas`, after the website).
+   says the bundle identifier is taken, tell Claude (the app's ID is `com.atlas619.scoreatlas.ipad`, after the website).
 7. At the top of the Xcode window, choose your iPad as the device (next to "App"), then press the **▶ Run** button.
    ScoreAtlas appears on the iPad. The first time, the iPad may say the developer isn't trusted: **Settings → General
    → VPN & Device Management → your Apple ID → Trust**.
@@ -66,7 +66,7 @@ no network requests at all.
 
 ## After the app ID changed (version 0.6)
 
-The app's ID became `com.atlas619.scoreatlas`. The project file (`project.pbxproj`) changed with it, so GitHub Desktop
+The app's ID became `com.atlas619.scoreatlas.ipad`. The project file (`project.pbxproj`) changed with it, so GitHub Desktop
 may say your copy has changes in that file (your Team) that conflict. If it does:
 
 1. In GitHub Desktop, right-click `native/ios/App/App.xcodeproj/project.pbxproj` in the Changes list → **Discard

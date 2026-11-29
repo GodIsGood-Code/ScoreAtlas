@@ -30,7 +30,7 @@ Everything written so far for the release, and what's left. The app will launch 
    opening PDFs and MusicXML from Files and AirDrop, Check my notes (speed on the iPad's graphics chip), Hear the
    music, Edit pages, and that the library survives restarts.
 3. ~~Set the version to 1.0~~: done (Info.plist 1.0, build 9; Settings → About says 1.0).
-4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas`), paste the texts from
+4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.ipad`), paste the texts from
    `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →
    Archive → Distribute App), and submit for review (usually a day or two).
@@ -51,4 +51,4 @@ Everything written so far for the release, and what's left. The app will launch 
 - Read the music for me (0.6): the reading server (`server/`, Audiveris 5.9.0 in Docker, Caddy HTTPS, setup and
   self-updating scripts), the app side (`reader.js`: permission card, progress in the Piece panel and library, sheet
   music added when ready, carries on after a restart), the website (`site/`), privacy/support/terms/open-source
-  pages, app ID `com.atlas619.scoreatlas`.
+  pages, app ID `com.atlas619.scoreatlas.ipad`.

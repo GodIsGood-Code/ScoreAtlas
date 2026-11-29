@@ -92,7 +92,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   Coherence pass: README (1.0, reading/cleaner copy, no Mac helper, privacy and server links), store description
   (cleaner copy line; 3895 characters), release checklist (account and 1.0 done, 10 screenshots, after approval swap
   the website's "Coming soon to the App Store" for the App Store link). A daily scheduled task ("ScoreAtlas daily maintenance", 09:47 UTC,
-  a fresh session each day) checks feedback (App Store reviews via the iTunes lookup/RSS for `com.atlas619.scoreatlas`,
+  a fresh session each day) checks feedback (App Store reviews via the iTunes lookup/RSS for `com.atlas619.scoreatlas.ipad`,
   GitHub issues via REST `repos/GodIsGood-code/ScoreAtlas/...`, the owner's Gmail if the task has the connector, a web
   search), does a health checkup (`/v1/health`, a live Warm-ups reading, site and web app pages, Pages deploys, the
   quick tests) and the Audiveris check (tests a new release against the pinned one and switches `AUDIVERIS_TAG` only
@@ -511,6 +511,15 @@ Steps are numbered across phases, in order. Work through them in that order unle
     Spotify's Basic Pitch) plus the score from step 4. Moved here at the owner's request (one of the last Phase C
     features).
 15. **Release prep:** polish, App Store packaging (for example Capacitor), a look at competing apps, pricing.
+
+### App ID (changed at the first App Store upload)
+
+The App Store app's bundle ID is **`com.atlas619.scoreatlas.ipad`**: `com.atlas619.scoreatlas` was taken by the owner's
+free Personal Team (registered when they first ran the app on their iPad), so the paid team (the owner's dad's
+individual membership, "JAMES YNG JEN CHEN"; the owner is an Admin there, and his dad's Apple ID is signed in to Xcode
+for signing) couldn't register it. The owner changed it in Xcode's Signing tab; `project.pbxproj` in the repository
+still says the old one: don't edit it (the owner's local copy has their changes; see Versions). Capacitor configs,
+release docs and the daily maintenance task use the new ID; the document type `com.atlas619.scoreatlas.bundle` stays.
 
 ### To do next (agreed after 1.0.1): better readings of hard scans
 
