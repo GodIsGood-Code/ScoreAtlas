@@ -8,7 +8,7 @@ Everything written so far for the release, and what's left. The app will launch 
   microphone permission text, the App Privacy answers (since 0.6: User Content, not linked to you, for the reader),
   notes for Apple's reviewer and a list of the screenshots. All within Apple's length limits.
 - Screenshots: `screenshots/` (8, iPad 13-inch size), made by `tools/make_screenshots.cjs` from the sample music.
-- Website (once the server is up): https://atlas619.com, with privacy (https://atlas619.com/privacy.html), support,
+- Website (live): https://atlas619.com, with privacy (https://atlas619.com/privacy.html), support,
   terms and open-source pages (`site/`, pages written by `tools/make_site_pages.py`; the app's own `privacy.html` and
   `support.html` are written from the same texts).
 - The music reader: `server/` (Audiveris on the rented server; owner's steps in `server/README.md`).
@@ -22,8 +22,7 @@ Everything written so far for the release, and what's left. The app will launch 
 
 ## Still to do
 
-0. **The server and the domain** (version 0.6): buy atlas619.com, rent the server, point the domain at it, run the
-   setup (`server/README.md`); Claude checks it and switches the app's links to atlas619.com.
+0. ~~The server and the domain~~: done (Hetzner CX23 in Helsinki, atlas619.com at Cloudflare), checked live.
 1. **Apple Developer account** (the owner is arranging it): $99 a year at developer.apple.com, in the name that
    should appear as the seller.
 2. **Try the packaged app on the iPad** (`native/README.md`: GitHub Desktop, open `native/ios/App/App.xcodeproj`,

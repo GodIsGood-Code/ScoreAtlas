@@ -21,7 +21,13 @@ Team into it, and their local copy then conflicts with our changes when they pul
 
 ## Status
 
-- **0.6 (in progress until the owner's server is up):** the owner and their dad decided the biggest UI problem was having
+- **0.6 live (server up 2026-11-29):** Hetzner **CX23** (2 vCPU, 4 GB, Helsinki, about $7/month: US locations cost
+  several times more and CX33 was unavailable), so the setup chose 1 reading at a time (`-Xmx2500m`); the owner can
+  Rescale to CX33/CPX32 later and then set `WORKERS=2` and `JAVA_OPTS=-Xmx3g …` in `/opt/scoreatlas/server/.env`.
+  Domain at Cloudflare (DNS only), IP 2.29.212.135. Checked from here: site, www redirect, api health, a real reading
+  (Warm-ups, 4 pages in 56 s) and `tests/reader-app.cjs` with `READER=https://api.atlas619.com` all pass. The app's
+  Privacy/Support buttons (Settings → About) now point at atlas619.com, plus Terms.
+- **0.6 (built before the server was up):** the owner and their dad decided the biggest UI problem was having
   to find a MusicXML file for every piece; solution: run Audiveris on a rented server, with a website, **atlas619.com**
   (owner rents the server: Hetzner suggested, Ubuntu 24.04, 4 vCPU / 8 GB; owner buys the domain; app ID now
   `com.atlas619.scoreatlas`; all before the App Store launch). **Server** (`server/`, owner steps in
@@ -49,9 +55,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   Docker here**: start `dockerd` by hand; Docker Hub rate-limits this container, so pull from
   `mirror.gcr.io/library/…` and retag; builds can't reach the internet directly: build a scratch copy of the Dockerfile
   with `--network host`, proxy build args, the proxy CA (`/root/.ccr/ca-bundle.crt`) and the host Java truststore
-  (`/etc/ssl/certs/java/cacerts`) via JAVA_TOOL_OPTIONS, and apt pointed at https://mirrors.edge.kernel.org. Still to
-  do when the server is live: check https://atlas619.com and api health from here, switch the app's absolute links
-  (privacy, support, the Settings licenses link) from godisgood-code.github.io to atlas619.com.
+  (`/etc/ssl/certs/java/cacerts`) via JAVA_TOOL_OPTIONS, and apt pointed at https://mirrors.edge.kernel.org. (The links were switched once the server was live; see above.)
 - **0.5.4.2:** the owner's launch polish list (free for the foreseeable future; no competitor comparison wanted).
   Top-bar version tag and "What's new" removed; a **Beta** pill on Check my notes (`.beta`); **open-source licenses**
   in Settings → About (`details.licenses`; Capacitor line `app-only`). **Accessibility**: `tests/a11y.cjs` (axe-core
