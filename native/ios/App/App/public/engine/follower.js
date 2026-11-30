@@ -21,6 +21,10 @@ export const FOLLOW_SETTINGS = {
   skip3Cost: 0.05, // ... for moving up to 3x faster
   silenceCost: 0.9, // cost of sound in one and silence in the other
   onsetWeight: 0.3, // how much "which notes were just struck" counts, versus "which notes sound"
+  // ... and where the music was learned from sheet music: a real (pedaled) piano's onsets match the synthesized
+  // ones poorly, so they count less there (the Schumann memo, after 1.0.1: fit 0.61 → 0.57 of the background at
+  // 0.1; taught lessons keep 0.3, lowering it there too made practice finding worse)
+  scoreOnsetWeight: 0.1,
   anticipation: 0.3, // seconds: turn this much before the moment the page was turned in the lesson
   scoreLead: 0.5, // seconds more for turns learned from sheet music: the eyes read ahead of the hands (owner, Test 8)
   farAgree: 1.2, // seconds that lookups must keep agreeing before a so-so match moves us to another page
@@ -314,7 +318,8 @@ export class Follower {
       fo += f.onset[q];
     }
     const onsetDist = lo > 0 && fo > 0 ? 1 - don : lo > 0 || fo > 0 ? 0.6 : 0;
-    return (1 - cfg.onsetWeight) * (1 - dc) + cfg.onsetWeight * onsetDist;
+    const w = L.fromScore && L.fromScore[j] ? cfg.scoreOnsetWeight : cfg.onsetWeight;
+    return (1 - w) * (1 - dc) + w * onsetDist;
   }
 
   push(frame) {

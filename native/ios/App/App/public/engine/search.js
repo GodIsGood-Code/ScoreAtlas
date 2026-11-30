@@ -9,7 +9,7 @@
 import { FRAME_RATE } from "./features.js";
 
 // Cost of matching row a of table A with row b of table B. Tables hold chroma, onset (12 per row) and sound.
-export function pairCost(A, a, B, b, cfg) {
+export function pairCost(A, a, B, b, cfg, onsetWeight = cfg.onsetWeight) {
   const sa = A.sound[a] === 1, sb = B.sound[b] === 1;
   if (!sa && !sb) return 0;
   if (sa !== sb) return cfg.silenceCost;
@@ -22,7 +22,7 @@ export function pairCost(A, a, B, b, cfg) {
     ob += B.onset[ib + q];
   }
   const onsetDist = oa > 0 && ob > 0 ? 1 - don : oa > 0 || ob > 0 ? 0.6 : 0;
-  return (1 - cfg.onsetWeight) * (1 - dc) + cfg.onsetWeight * onsetDist;
+  return (1 - onsetWeight) * (1 - dc) + onsetWeight * onsetDist;
 }
 
 function unit(v, o) {
@@ -95,6 +95,12 @@ export class Searcher {
       }
       at += p.length;
     });
+    // how much onsets count at each coarse position: less where the section was made from sheet music (see
+    // scoreOnsetWeight in follower.js)
+    this.onsetWeight = new Float32Array(M).fill(settings.onsetWeight);
+    if (L.fromScore && settings.scoreOnsetWeight !== undefined) {
+      for (let j = 0; j < M; j++) if (L.fromScore[this.endFrame[j]]) this.onsetWeight[j] = settings.scoreOnsetWeight;
+    }
     this.coarse = C;
     this.starts = starts;
     this.ends = ends;
@@ -123,7 +129,8 @@ export class Searcher {
     const n = Q.length, M = C.length;
     if (n === 0 || M === 0) return { candidates: [], row: null };
     let prev = this.prev, cur = this.cur;
-    for (let j = 0; j < M; j++) prev[j] = pairCost(Q, 0, C, j, cfg);
+    const ow = this.onsetWeight;
+    for (let j = 0; j < M; j++) prev[j] = pairCost(Q, 0, C, j, cfg, ow[j]);
     const first = this.first;
     for (let i = 1; i < n; i++) {
       for (let j = 0; j < M; j++) {
@@ -133,7 +140,7 @@ export class Searcher {
         if (j - 1 >= f0 && prev[j - 1] < b) b = prev[j - 1];
         if (j - 2 >= f0 && prev[j - 2] + cfg.skip2Cost < b) b = prev[j - 2] + cfg.skip2Cost;
         if (j - 3 >= f0 && prev[j - 3] + cfg.skip3Cost < b) b = prev[j - 3] + cfg.skip3Cost;
-        cur[j] = b + pairCost(Q, i, C, j, cfg);
+        cur[j] = b + pairCost(Q, i, C, j, cfg, ow[j]);
       }
       const t = prev;
       prev = cur;

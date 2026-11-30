@@ -546,6 +546,13 @@ Steps are numbered across phases, in order. Work through them in that order unle
   the periodic check also brings the follower back from the neighbor page then. Henle memo excerpt: back on page 3 after
   2.5 s instead of 7 (the first lookup still takes a look-alike bar on page 4: the sound match is confused there).
   Synthetic suites unchanged.
+- **Onsets count less for sheet music** (`scoreOnsetWeight` 0.1 in follower.js, per coarse row in search.js; taught
+  lessons keep `onsetWeight` 0.3): a real pedaled piano's "just struck" notes match the synthesized ones poorly. Memo:
+  fit 0.61 → 0.57, right place best 49% → 52%, following the whole memo on the right bars 45% → 47%. Lowering it for
+  taught lessons too made practice worse (41/45, 5 stray), so only score sections. Synthetic suites unchanged.
+- **Pedal filter tried and dropped** (owner asked): taking away what was already ringing before the chroma (a decaying
+  hold per pitch, 20–100%) made the memo fit worse every way (0.67–0.78, best 32–45%): the held notes are most of what
+  identifies a place. Chroma compression 10/100: no change.
 - **Tried and dropped**: fitting misread bar lengths to the time signature (memo fit 0.604 → 0.599, neutral); notes ringing
   to the bar's end like a pedal (fit 0.61 → 0.63, mixed); oemer (5–6 min a page on 4 cores, crashes with current
   OpenCV/onnxruntime even after patches: too slow for the server). The memo fits the Henle reading about as well as
