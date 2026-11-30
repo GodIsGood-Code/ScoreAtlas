@@ -525,6 +525,18 @@ Steps are numbered across phases, in order. Work through them in that order unle
   half-width D.S./Coda systems swings 10–14 with any change: contrast only 68, straightening only 68). Straightening
   is what fixes the curved Henle pages (contrast alone left them split into three "movements"); contrast makes part
   names readable.
+- **Cleanup variants compared** (`clean.mjs --dpi=400`, `--bw`; test set: 8 Henle pages incl. the hard ones, Count on
+  Me 4–6, the phone scan, the Warm-ups, 18 pages with printed bar counts): 300 dpi gray 9/18 pages exact, 21 bars off;
+  400 dpi 10/18, 21 off (the scan worse, Henle 30 better/worse by page); black-and-white wrecks the phone scan (0 bars)
+  at 300 and 400. Kept 300 dpi gray. What's left wrong (Henle 26, the cadenza, the fast 2/4 page 30) is Audiveris's
+  recognition, not the page images.
+- **Following diagnosed on the memo** (Henle reading, solo part, windows where Basic Pitch's notes say which bars were
+  played): fit at the right bars 0.61 of the background; a reference synthesized from the notes actually played (perfect
+  notes and timing) 0.40; a sampled piano (FluidR3 via fluidsynth) instead of the app's synth 0.65 (worse); a reference
+  made from the pianist's own other take of bars 213–221 fit 0.35 (0.20 at best) and found the right place 6/6 against
+  1/6 for the sheet music. So: reading errors cost 0.40 → 0.61, synthesized-versus-real sound costs the rest, and
+  learning from the pianist's own playing is the big lever. Fit is a little better where the reading's notes are right
+  (0.57 at note match ≥ 0.75 versus 0.65 below 0.55).
 - **Read this PDF again** (`#readAgain` in Sheet music options): reads the pianist's own PDF again; the new reading
   replaces the sheet music (no page starts, default parts).
 - **Concerto parts** (`suggestParts`): a part named Solo (with enough notes) is the pianist's; otherwise of several

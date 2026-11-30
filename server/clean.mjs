@@ -57,7 +57,27 @@ function levels(gray) {
   return gray;
 }
 
-export function cleanPage(img, { straight = true, contrast = true } = {}) {
+// pure black and white at the threshold between ink and paper (Otsu's method on the page's brightness histogram)
+function binarize(gray) {
+  const hist = new Float64Array(256);
+  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+  let sum = 0;
+  for (let v = 0; v < 256; v++) sum += v * hist[v];
+  let wB = 0, sumB = 0, best = 0, t = 128;
+  for (let v = 0; v < 256; v++) {
+    wB += hist[v];
+    if (!wB) continue;
+    const wF = gray.length - wB;
+    if (!wF) break;
+    sumB += v * hist[v];
+    const mB = sumB / wB, mF = (sum - sumB) / wF, between = wB * wF * (mB - mF) ** 2;
+    if (between > best) { best = between; t = v; }
+  }
+  for (let i = 0; i < gray.length; i++) gray[i] = gray[i] <= t ? 0 : 255;
+  return gray;
+}
+
+export function cleanPage(img, { straight = true, contrast = true, bw = false } = {}) {
   let gray = img.gray;
   let curved = 0;
   if (straight) {
@@ -79,7 +99,8 @@ export function cleanPage(img, { straight = true, contrast = true } = {}) {
     }
   }
   if (contrast) gray = levels(gray === img.gray ? Uint8Array.from(gray) : gray);
-  return { w: img.w, h: img.h, gray, curved };
+  if (bw) gray = binarize(gray === img.gray ? Uint8Array.from(gray) : gray);
+  return { w: img.w, h: img.h, gray, curved, dpi: img.dpi };
 }
 
 // A PDF of grayscale pages (one image each, Flate-compressed), at 300 dpi
@@ -91,7 +112,7 @@ function writePdf(pages) {
   for (const p of pages) {
     const data = zlib.deflateSync(Buffer.from(p.gray.buffer, p.gray.byteOffset, p.gray.length), { level: 6 });
     const img = add(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from("\nendstream")]));
-    const W = (p.w * 72) / 300, H = (p.h * 72) / 300;
+    const W = (p.w * 72) / (p.dpi || 300), H = (p.h * 72) / (p.dpi || 300);
     const content = Buffer.from(`q ${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm /Im0 Do Q`);
     const c = add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`), content, Buffer.from("\nendstream")]));
     kids.push(add(Buffer.from(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${c} 0 R >>`)));
@@ -116,11 +137,12 @@ function writePdf(pages) {
 export async function cleanPdf(inFile, outFile, opts = {}) {
   const dir = await fs.mkdtemp(path.join(opts.tmp || os.tmpdir(), "clean-"));
   try {
-    await run(opts.pdftoppm || "pdftoppm", ["-r", "300", "-gray", inFile, path.join(dir, "p")]);
+    const dpi = opts.dpi || 300;
+    await run(opts.pdftoppm || "pdftoppm", ["-r", String(dpi), "-gray", inFile, path.join(dir, "p")]);
     const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".pgm")).sort();
     const pages = [], curved = [];
     for (const f of files) {
-      const img = readPgm(await fs.readFile(path.join(dir, f)));
+      const img = { ...readPgm(await fs.readFile(path.join(dir, f))), dpi };
       const c = cleanPage(img, opts);
       curved.push(Math.round(c.curved));
       pages.push(c);
@@ -135,5 +157,6 @@ export async function cleanPdf(inFile, outFile, opts = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [a, b, ...flags] = process.argv.slice(2);
-  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast") }).then((r) => console.log(JSON.stringify(r)));
+  const dpiFlag = flags.find((f) => f.startsWith("--dpi="));
+  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
 }
