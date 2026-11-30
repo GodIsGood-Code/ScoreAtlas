@@ -512,6 +512,34 @@ Steps are numbered across phases, in order. Work through them in that order unle
     features).
 15. **Release prep:** polish, App Store packaging (for example Capacitor), a look at competing apps, pricing.
 
+### Better readings of hard scans (worked on after 1.0.1; app build 12, reader VERSION 7)
+
+- **Pages cleaned before Audiveris** (`server/clean.mjs`, on by default, `CLEAN=0` off): `pdftoppm -r 300 -gray`, the
+  curve measured on a 1100-px copy with the app's `straighten` (`server/layout.js` is a copy of `engine/layout.js`;
+  reader-server.mjs fails if they differ: copy it after every layout change) and applied at full size, levels stretched
+  (paper at the median, ink at the 1% point), written back as a Flate-compressed grayscale PDF; ~1 s a page. If nothing
+  is read from the cleaned PDF, the original is tried (`j.retried`). Job limit 45 min. Measured (local Audiveris 5.9.0):
+  the owner's Henle Schumann (31 pages, which failed outright before): read in 10.5 min, 547 bars for 544 printed,
+  25/31 pages exact, the solo part named "(Solo)" (7488 notes) and Klavier II separate; phone scan-test 32 → 47 of 48
+  bars; Warm-ups 55 → 59 of 64; aba_dc 16 = 16; Encourage One Another 111 = 111; Count on Me 71 → 66 (its page 6 with
+  half-width D.S./Coda systems swings 10–14 with any change: contrast only 68, straightening only 68). Straightening
+  is what fixes the curved Henle pages (contrast alone left them split into three "movements"); contrast makes part
+  names readable.
+- **Read this PDF again** (`#readAgain` in Sheet music options): reads the pianist's own PDF again; the new reading
+  replaces the sheet music (no page starts, default parts).
+- **Concerto parts** (`suggestParts`): a part named Solo (with enough notes) is the pianist's; otherwise of several
+  piano parts those named for the orchestra / Tutti / Piano II / "II" are dropped.
+- **Start on the page shown** (`leavesAnchor`, `neighborRatio` 0.75): before the pianist is heard on the anchor's page
+  (`seen`, now only on that page itself), the page beside it needs a match under 0.75x the best on the anchor page;
+  the periodic check also brings the follower back from the neighbor page then. Henle memo excerpt: back on page 3 after
+  2.5 s instead of 7 (the first lookup still takes a look-alike bar on page 4: the sound match is confused there).
+  Synthetic suites unchanged.
+- **Tried and dropped**: fitting misread bar lengths to the time signature (memo fit 0.604 → 0.599, neutral); notes ringing
+  to the bar's end like a pedal (fit 0.61 → 0.63, mixed); oemer (5–6 min a page on 4 cores, crashes with current
+  OpenCV/onnxruntime even after patches: too slow for the server). The memo fits the Henle reading about as well as
+  the Peters one (0.61 vs 0.60 of the background) although its bars are far better: what limits following now is how
+  the synthesized reference sounds next to a real pedaled piano in dense music, not the reading's structure.
+
 ### App ID (changed at the first App Store upload)
 
 The App Store app's bundle ID is **`com.atlas619.scoreatlas.ipad`**: `com.atlas619.scoreatlas` was taken by the owner's
@@ -521,7 +549,7 @@ for signing) couldn't register it. The owner changed it in Xcode's Signing tab; 
 still says the old one: don't edit it (the owner's local copy has their changes; see Versions). Capacitor configs,
 release docs and the daily maintenance task use the new ID; the document type `com.atlas619.scoreatlas.bundle` stays.
 
-### To do next (agreed after 1.0.1): better readings of hard scans
+### Done after 1.0.1 (see "Better readings of hard scans" above): better readings of hard scans
 
 Owner agreed (after seeing Audiveris's reading of the Schumann engraved back into a PDF: "pretty off"). In order:
 1. **Clean pages before Audiveris** (server): straighten curved scans (reuse `straighten()` from engine/layout.js),

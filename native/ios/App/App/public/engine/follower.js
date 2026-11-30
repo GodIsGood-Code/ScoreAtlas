@@ -50,6 +50,7 @@ export const FOLLOW_SETTINGS = {
   // random playing at about 0.65–0.9. The same checks, with these limits:
   score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false, weakRatio: 0.76 },
   weakVotes: 3, // a so-so match on the page showing is taken once this many lookups in a row agree (see weakOnPage)
+  neighborRatio: 0.75, // before the pianist is heard on their page, the page beside it must fit this much better
   ambiguity: 1.12, // results within this ratio of the best count as equally good (e.g. a repeat) ...
   pageAmbiguity: 1.3, // ... and within this ratio, a copy on the page showing (or the next) still counts as the same music
   alikeMargin: 0.04, // ... or within this much of it: tiny differences between identical passages are noise
@@ -236,18 +237,26 @@ export class Follower {
     const a = this.anchor;
     return !a || (this.clock || 0) >= a.until || Math.abs(this.pageAt[frame] - a.page) <= 1;
   }
-  anchorBest(row) {
+  anchorBest(row, reach = 1) {
     const a = this.anchor, se = this.searcher;
     let best = null;
     for (let c = 0; c < row.length; c++) {
       const f = se.endFrame[c];
-      if (Math.abs(this.pageAt[f] - a.page) > 1) continue;
+      if (Math.abs(this.pageAt[f] - a.page) > reach) continue;
       if (!best || row[c] < best.cost) best = { frame: f, cost: row[c] };
     }
     return best;
   }
   // a move to `pick` that leaves the pianist's page: allowed only when strong and well ahead of the best there
   leavesAnchor(pick, row, background) {
+    // Before anything has been heard on the page the pianist started from (or turned to), the page next to it is
+    // only taken when it fits clearly better than the best place on that page itself (the Schumann test, 1.0.1:
+    // starting on page 3, the first lookup took a look-alike bar on page 4, 0.47 against 0.50, for 7 s)
+    const a = this.anchor;
+    if (a && !a.seen && (this.clock || 0) < a.until && Math.abs(this.pageAt[pick.frame] - a.page) === 1) {
+      const own = this.anchorBest(row, 0);
+      return own && pick.cost > this.cfg.neighborRatio * own.cost ? own : null;
+    }
     if (this.anchorOk(pick.frame)) return null;
     const best = this.anchorBest(row);
     const strong = pick.cost <= this.limits(pick.frame).strongRatio * background;
@@ -649,8 +658,9 @@ export class Follower {
     // Back to the pianist's page: we're following a copy of this music elsewhere while the same music on the page
     // they turned to (or started from) fits about as well
     const a = this.anchor;
-    if (a && (this.clock || 0) < a.until && Math.abs(this.pageAt[this.position] - a.page) > 1) {
-      const best = this.anchorBest(row);
+    const away = a ? Math.abs(this.pageAt[this.position] - a.page) : 0;
+    if (a && (this.clock || 0) < a.until && (away > 1 || (away === 1 && !a.seen))) {
+      const best = this.anchorBest(row, away > 1 ? 1 : 0);
       if (best && best.cost <= this.limits(best.frame).goodRatio * background && best.cost <= cfg.pageAmbiguity * Math.min(here, candidates[0].cost)) {
         this.moveTo(best.frame);
         return;
@@ -658,7 +668,7 @@ export class Follower {
     }
     // Common sense: while what we hear still fits where we are, the pianist is there, however well some copy of
     // the music elsewhere fits (refrains); only a page flip by the pianist overrides that
-    if (this.trackingWell() && this.anchor && Math.abs(this.pageAt[this.position] - this.anchor.page) <= 1) this.anchor.seen = true;
+    if (this.trackingWell() && this.anchor && this.pageAt[this.position] === this.anchor.page) this.anchor.seen = true;
     if (this.trackingWell() && !(this.flip && this.pageAt[this.position] !== this.flip.page)) {
       this.vote = null;
       this.holdTurns = false;

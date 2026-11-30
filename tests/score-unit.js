@@ -73,6 +73,8 @@ check("al Fine with the Fine not read: stop at the repeat sign", order([{ marks:
 // Which parts the pianist plays: the piano (by name or two staves), and tiny misread bits grouped
 check("piano suggested among choir parts", suggestParts([{ name: "Part I", staves: 1, notes: 97 }, { name: "l ;", staves: 1, notes: 7 }, { name: "Piano", staves: 2, notes: 960 }]), { mine: [2], fragments: [1] });
 check("a two-staff part counts as piano", suggestParts([{ name: "", staves: 2, notes: 300 }, { name: "Orchestra", staves: 1, notes: 200 }]).mine, [0]);
+check("a concerto: only the solo part, not the orchestra or bits of it", suggestParts([{ name: "Voice", staves: 1, notes: 19 }, { name: "(Solo)", staves: 2, notes: 7488 }, { name: "Klavier II", staves: 2, notes: 2153 }, { name: "II", staves: 2, notes: 489 }, { name: "H", staves: 2, notes: 387 }]).mine, [1]);
+check("two pianos without a solo label: Piano II is the orchestra", suggestParts([{ name: "Piano I", staves: 2, notes: 900 }, { name: "Piano II", staves: 2, notes: 800 }]).mine, [0]);
 check("no clear piano: keep everything", suggestParts([{ name: "Flute", staves: 1, notes: 300 }, { name: "Piano", staves: 2, notes: 100 }]).mine, null);
 {
   const one = { measures: [1, 2, 3, 4].map((n) => ({ number: String(n), page: n < 3 ? 1 : 2, notes: [] })), pages: 2 };

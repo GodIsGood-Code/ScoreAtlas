@@ -1,0 +1,139 @@
+// Cleaner pages for Audiveris: every page of a PDF is drawn at 300 dpi in shades of gray (pdftoppm), straightened
+// when the scan is curved (a bound book on a scanner or a phone photo: staff lines that bend across the page confuse
+// Audiveris), its paper made white and its ink black-ish (faint scans, gray paper), and the pages are put back into a
+// new PDF. The straightening is the app's own (layout.js, a copy of engine/layout.js kept in step by the tests).
+//
+//   node clean.mjs IN.pdf OUT.pdf      (or: import { cleanPdf } from "./clean.mjs")
+import { execFile } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import zlib from "node:zlib";
+import { straighten } from "./layout.js";
+
+const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { maxBuffer: 1 << 26 }, (e, out, err) => (e ? rej(new Error(`${cmd}: ${err || e.message}`)) : res(out))));
+
+function readPgm(buf) {
+  let pos = 0;
+  const tok = () => {
+    while (buf[pos] === 35 || /\s/.test(String.fromCharCode(buf[pos]))) { if (buf[pos] === 35) while (buf[pos] !== 10) pos++; pos++; }
+    let s = "";
+    while (!/\s/.test(String.fromCharCode(buf[pos]))) s += String.fromCharCode(buf[pos++]);
+    return s;
+  };
+  if (tok() !== "P5") throw new Error("not a PGM");
+  const w = +tok(), h = +tok(), max = +tok();
+  pos++;
+  if (max !== 255) throw new Error("16-bit PGM");
+  return { w, h, gray: new Uint8Array(buf.buffer, buf.byteOffset + pos, w * h) };
+}
+
+// smaller copy (box average), for measuring the curve at the size the app's layout code is tuned for
+function shrink(img, W) {
+  const s = img.w / W, H = Math.round(img.h / s);
+  const out = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.floor(y * s), y1 = Math.max(y0 + 1, Math.floor((y + 1) * s));
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.floor(x * s), x1 = Math.max(x0 + 1, Math.floor((x + 1) * s));
+      let sum = 0, n = 0;
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { sum += img.gray[yy * img.w + xx]; n++; }
+      out[y * W + x] = sum / n;
+    }
+  }
+  return { w: W, h: H, gray: out, scale: s };
+}
+
+// paper white, ink dark: stretch the levels between the ink and the paper (from the page's own brightness spread)
+function levels(gray) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+  const at = (q) => { let acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= q * gray.length) return v; } return 255; };
+  const paper = at(0.5), ink = Math.min(at(0.01), paper - 40);
+  if (paper - ink < 40) return gray;
+  const lut = new Uint8Array(256);
+  for (let v = 0; v < 256; v++) lut[v] = Math.max(0, Math.min(255, Math.round(((v - ink) / (paper - ink)) * 255)));
+  for (let i = 0; i < gray.length; i++) gray[i] = lut[gray[i]];
+  return gray;
+}
+
+export function cleanPage(img, { straight = true, contrast = true } = {}) {
+  let gray = img.gray;
+  let curved = 0;
+  if (straight) {
+    const small = shrink(img, 1100);
+    const s = straighten(small.gray, small.w, small.h);
+    if (s) {
+      curved = s.most * small.scale;
+      const out = new Uint8Array(img.w * img.h).fill(255);
+      const k = small.scale;
+      for (let x = 0; x < img.w; x++) {
+        const xs = x / k;
+        for (let y = 0; y < img.h; y++) {
+          const ys = y + s.shift(xs, y / k) * k, y0 = Math.floor(ys), f = ys - y0;
+          if (y0 < 0 || y0 + 1 >= img.h) continue;
+          out[y * img.w + x] = (1 - f) * gray[y0 * img.w + x] + f * gray[(y0 + 1) * img.w + x];
+        }
+      }
+      gray = out;
+    }
+  }
+  if (contrast) gray = levels(gray === img.gray ? Uint8Array.from(gray) : gray);
+  return { w: img.w, h: img.h, gray, curved };
+}
+
+// A PDF of grayscale pages (one image each, Flate-compressed), at 300 dpi
+function writePdf(pages) {
+  const objs = [];
+  const add = (body) => { objs.push(body); return objs.length; };
+  const catalog = add(null), tree = add(null);
+  const kids = [];
+  for (const p of pages) {
+    const data = zlib.deflateSync(Buffer.from(p.gray.buffer, p.gray.byteOffset, p.gray.length), { level: 6 });
+    const img = add(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from("\nendstream")]));
+    const W = (p.w * 72) / 300, H = (p.h * 72) / 300;
+    const content = Buffer.from(`q ${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm /Im0 Do Q`);
+    const c = add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`), content, Buffer.from("\nendstream")]));
+    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${c} 0 R >>`)));
+  }
+  objs[catalog - 1] = Buffer.from(`<< /Type /Catalog /Pages ${tree} 0 R >>`);
+  objs[tree - 1] = Buffer.from(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`);
+  const parts = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")];
+  const offsets = [];
+  let at = parts[0].length;
+  objs.forEach((body, i) => {
+    offsets.push(at);
+    const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), body, Buffer.from("\nendobj\n")]);
+    parts.push(b);
+    at += b.length;
+  });
+  const xref = [`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`, ...offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`)].join("");
+  parts.push(Buffer.from(`${xref}trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${at}\n%%EOF\n`));
+  return Buffer.concat(parts);
+}
+
+// IN.pdf -> OUT.pdf, cleaned; returns { pages, curved: [pixels of curve per page] }
+export async function cleanPdf(inFile, outFile, opts = {}) {
+  const dir = await fs.mkdtemp(path.join(opts.tmp || os.tmpdir(), "clean-"));
+  try {
+    await run(opts.pdftoppm || "pdftoppm", ["-r", "300", "-gray", inFile, path.join(dir, "p")]);
+    const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".pgm")).sort();
+    const pages = [], curved = [];
+    for (const f of files) {
+      const img = readPgm(await fs.readFile(path.join(dir, f)));
+      const c = cleanPage(img, opts);
+      curved.push(Math.round(c.curved));
+      pages.push(c);
+      await fs.rm(path.join(dir, f));
+    }
+    await fs.writeFile(outFile, writePdf(pages));
+    return { pages: pages.length, curved };
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [a, b, ...flags] = process.argv.slice(2);
+  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast") }).then((r) => console.log(JSON.stringify(r)));
+}

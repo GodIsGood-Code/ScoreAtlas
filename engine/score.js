@@ -301,7 +301,17 @@ export function suggestParts(parts) {
   if (parts.some((p) => p.notes === undefined)) return { mine: piano.length ? piano : null, fragments: [] }; // no counts kept
   const total = parts.reduce((n, p) => n + p.notes, 0);
   const pianoNotes = piano.reduce((n, i) => n + (parts[i].notes || 0), 0);
-  const mine = piano.length && pianoNotes >= 0.5 * total ? piano : null;
+  let mine = piano.length && pianoNotes >= 0.5 * total ? piano : null;
+  // a concerto's two-piano score: the soloist's part ("Klavier I (Solo)", "Solo"), not the orchestra's
+  // ("Klavier II (Orchester)", "Piano II", "Tutti") nor bits of it split off by the reader
+  const big = (i) => (parts[i].notes || 0) >= Math.max(12, 0.03 * total);
+  const solo = parts.map((p, i) => (/solo/i.test(p.name || "") && big(i) ? i : -1)).filter((i) => i >= 0);
+  if (solo.length) mine = solo;
+  else if (mine && mine.length > 1) {
+    const orch = (i) => /orch|tutti|(piano|klavier|pf|pno)\.?\s*(ii|2)\b|\bii\b|second/i.test(parts[i].name || "");
+    const first = mine.filter((i) => !orch(i));
+    if (first.length && first.length < mine.length) mine = first;
+  }
   const small = Math.max(12, 0.03 * total);
   const fragments = parts.map((p, i) => (!piano.includes(i) && (p.notes || 0) < small ? i : -1)).filter((i) => i >= 0);
   return { mine, fragments };

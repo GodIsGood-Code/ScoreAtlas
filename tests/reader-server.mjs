@@ -65,6 +65,13 @@ if (!REAL) {
   const bad = await until(j.id, 20000);
   check("a failed reading says so", bad.state === "failed" && /couldn't read/.test(bad.error), bad.error);
   delete process.env.FAKE_FAIL;
+  // nothing read from the cleaned pages: the original PDF is tried and read
+  process.env.FAKE_FAIL_CLEAN = "1";
+  r = await send(Buffer.concat([pdf, Buffer.from("\n% fallback\n")]), "Fallback.pdf", { "X-ScoreAtlas-Device": "dev-4" });
+  j = await r.json();
+  const fb = await until(j.id, 20000);
+  check("if the cleaned pages can't be read, the original PDF is", fb.state === "done", fb.state + " " + (fb.error || ""));
+  delete process.env.FAKE_FAIL_CLEAN;
   // queue: one at a time
   process.env.FAKE_SLOW = "1";
   const variant = (n) => Buffer.concat([pdf, Buffer.from(`\n% copy ${n}\n`)]); // a different file each time
@@ -92,6 +99,16 @@ if (!REAL) {
   const bad = await fetch(`${B}/v1/numbers`, { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } });
   check("a bar-number request without pictures is refused", bad.status === 400);
   check("nothing is left behind", !fs.existsSync(path.join(process.env.DATA, "numbers")) || fs.readdirSync(path.join(process.env.DATA, "numbers")).length === 0);
+}
+
+// the server's copy of the layout code (it straightens pages before reading) must match the app's
+check("server/layout.js is the same as engine/layout.js", fs.readFileSync(path.join(HERE, "../server/layout.js"), "utf8") === fs.readFileSync(path.join(HERE, "../engine/layout.js"), "utf8"), "copy engine/layout.js to server/");
+{
+  const { cleanPdf } = await import("../server/clean.mjs");
+  const out = path.join(process.env.DATA, "cleaned.pdf");
+  const r = await cleanPdf(path.join(HERE, "fixtures/scan-test.pdf"), out);
+  const head = fs.readFileSync(out).subarray(0, 5).toString("latin1");
+  check("pages are cleaned into a new PDF before reading", r.pages === 3 && head === "%PDF-", JSON.stringify(r));
 }
 
 console.log(results.join("\n"));

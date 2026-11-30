@@ -27,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils f
 COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 COPY --from=audiveris /build/audiveris/app/build/install/app /opt/audiveris
 COPY --from=audiveris /opt/tessdata /opt/tessdata
-COPY reader.mjs /srv/reader.mjs
+COPY reader.mjs clean.mjs layout.js /srv/
 RUN useradd --create-home --uid 10001 reader && mkdir -p /data && chown reader /data
 USER reader
 ENV TESSDATA_PREFIX=/opt/tessdata \

@@ -2910,6 +2910,19 @@ $("readCancel").addEventListener("click", () => { if (state.key) reader.forget(s
 $("cleanBtn").addEventListener("click", () => $("cleanInput").click());
 $("readClean").addEventListener("click", () => $("cleanInput").click());
 $("cleanAgain").addEventListener("click", () => $("cleanInput").click());
+// Sheet music options: read the pianist's own PDF again (the reader improves; the new reading replaces the old one,
+// and its bars are the PDF's own, so no bar numbers need matching)
+$("readAgain").addEventListener("click", async () => {
+  const key = state.key;
+  if (!key) return;
+  const r = reader.of(key);
+  if (r && r.state !== "failed") return;
+  const piece = await loadPiece(key);
+  if (!piece) { toast("Open the piece from the Library first.", 3000); return; }
+  const name = (await loadMeta(key) || {}).name || state.name.replace(/\.pdf$/i, "");
+  if (r) reader.forget(key);
+  await startReading([{ key, name, bytes: piece.bytes }]);
+});
 $("cleanInput").addEventListener("change", async () => {
   const file = $("cleanInput").files && $("cleanInput").files[0];
   $("cleanInput").value = "";

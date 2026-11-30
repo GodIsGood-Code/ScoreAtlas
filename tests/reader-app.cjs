@@ -158,6 +158,12 @@ const ORIGIN = 'http://localhost:8765';
     const matched = await page.waitForFunction(() => /Sheet music: 16 measures on 3 pages/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 60000 }).then(() => true, () => false);
     const opts = await page.inputValue('#barsInput');
     check('after matching, the sheet music follows the pianist\'s 3 pages with those bars', matched && /6, 11/.test(opts), `${await page.textContent('#lessonInfo')} · ${opts}`);
+    // Sheet music options: read this PDF again (the new reading replaces the cleaner copy's, no bar numbers needed)
+    if (await page.isHidden('#card')) await page.click('#helpBtn');
+    if (!(await page.evaluate(() => document.getElementById('scoreOpts').open))) await page.click('#scoreOpts summary');
+    await page.click('#readAgain');
+    const again = await page.waitForFunction(() => /Sheet music: 16 measures on 2 pages/.test(document.querySelector('#lessonInfo').textContent), null, { timeout: 60000 }).then(() => true, () => false);
+    check('Read this PDF again replaces the sheet music with a reading of the PDF itself', again && (await page.inputValue('#barsInput')) === '', `${await page.textContent('#lessonInfo')} · bars "${await page.inputValue('#barsInput')}"`);
   }
 
   check('no page errors', errors.length === 0, errors.join(' | '));

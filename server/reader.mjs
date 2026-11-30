@@ -20,6 +20,7 @@ import { randomUUID, createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { createReadStream, createWriteStream } from "node:fs";
 import path from "node:path";
+import { cleanPdf } from "./clean.mjs";
 
 const env = (k, d) => (process.env[k] === undefined || process.env[k] === "" ? d : process.env[k]);
 export const CONFIG = {
@@ -27,6 +28,7 @@ export const CONFIG = {
   data: env("DATA", "/data"),
   audiveris: env("AUDIVERIS", "/opt/audiveris/bin/Audiveris"),
   tesseract: env("TESSERACT", "tesseract"),
+  clean: env("CLEAN", "1") === "1", // straighten and clean the pages before Audiveris reads them (clean.mjs)
   dailyNumbers: +env("DAILY_NUMBERS", 40), // bar-number readings per iPad a day
   workers: +env("WORKERS", 2),
   maxMB: +env("MAX_MB", 40),
@@ -35,12 +37,12 @@ export const CONFIG = {
   dailyPages: +env("DAILY_PAGES", 200),
   ipFactor: +env("IP_FACTOR", 4), // per internet address: several iPads may share one (a school's or church's Wi-Fi)
   queueMax: +env("QUEUE_MAX", 40),
-  timeoutMin: +env("JOB_TIMEOUT_MIN", 30),
+  timeoutMin: +env("JOB_TIMEOUT_MIN", 45), // cleaned pages are read at 300 dpi: a 31-page concerto took 10.5 min on 4 cores
   keepMin: +env("KEEP_MIN", 60),
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "6"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "7"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting
@@ -138,8 +140,21 @@ function read(j) {
   j.state = "reading";
   j.page = 0;
   j.started = Date.now();
+  // Straightened, cleaner pages first (a curved scan of a bound book confuses Audiveris: on one concerto it read 15
+  // bars for 12 and garbled the parts, cleaned it read 12); if that fails for any reason, the PDF as it came
+  const input = path.join(j.dir, "in.pdf"), cleaned = path.join(j.dir, "clean.pdf");
+  const prepared = CONFIG.clean
+    ? cleanPdf(input, cleaned, { tmp: j.dir }).then(() => cleaned, (e) => { console.log("cleaning failed:", e && e.message); return input; })
+    : Promise.resolve(input);
+  prepared.then((file) => {
+    if (!jobs.has(j.id)) { running--; pump(); return; } // cancelled while cleaning
+    startAudiveris(j, file);
+  });
+}
+
+function startAudiveris(j, file) {
   const outDir = path.join(j.dir, "out");
-  const child = spawn(CONFIG.audiveris, ["-batch", "-export", "-output", outDir, path.join(j.dir, "in.pdf")], { cwd: j.dir, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(CONFIG.audiveris, ["-batch", "-export", "-output", outDir, file], { cwd: j.dir, stdio: ["ignore", "pipe", "pipe"] });
   j.child = child;
   let tail = "";
   j.signs = [];
@@ -165,6 +180,17 @@ function read(j) {
     try {
       if (!jobs.has(j.id)) return; // removed meanwhile
       const found = await findFiles(outDir, ".mxl");
+      // nothing read from the cleaned pages: try the PDF as it came, once (cleaning helps most scans, not every one)
+      const original = path.join(j.dir, "in.pdf");
+      if (!found.length && file !== original && !j.timedOut && !j.retried) {
+        j.retried = true;
+        j.signs = [];
+        j.page = 0;
+        console.log("nothing read from the cleaned pages: trying the original PDF");
+        running++; // startAudiveris counts itself out again when it closes
+        startAudiveris(j, original);
+        return;
+      }
       if (found.length) {
         // name them after the piece; movements keep Audiveris's ".mvtN"
         j.files = [];
@@ -184,6 +210,7 @@ function read(j) {
       j.page = j.pages;
       await fs.rm(outDir, { recursive: true, force: true }).catch(() => {});
       await fs.rm(path.join(j.dir, "in.pdf"), { force: true }).catch(() => {});
+      await fs.rm(path.join(j.dir, "clean.pdf"), { force: true }).catch(() => {});
       j.ended = Date.now();
       console.log(`job ${j.state}: ${j.pages} pages in ${Math.round((j.ended - j.started) / 1000)} s`);
     } finally {
