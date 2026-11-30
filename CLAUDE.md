@@ -97,6 +97,8 @@ Team into it, and their local copy then conflicts with our changes when they pul
   search), does a health checkup (`/v1/health`, a live Warm-ups reading, site and web app pages, Pages deploys, the
   quick tests) and the Audiveris check (tests a new release against the pinned one and switches `AUDIVERIS_TAG` only
   when it reads at least as well). Feedback is reported with a game plan, never fixed without the owner's approval.
+  Each run reads `maintenance-log.md` first (decisions that carry over, e.g. Audiveris tags already tested: never test
+  those again) and ends by adding a few dated lines to it and pushing (public repo: nothing personal).
 - **0.6.1:** owner: Audiveris couldn't read their Schumann PDF; they want to send a cleaner PDF instead, see why a
   reading failed, a troubleshooting page, and the best possible UI. **Failure reasons**: the reader keeps the log
   lines that explain a failure (`j.signs`: too low interline, no regularly spaced / significant black lines, flagged as
