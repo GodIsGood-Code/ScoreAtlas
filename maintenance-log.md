@@ -15,6 +15,8 @@ anything personal here. Only versions, numbers, pass/fail, and decisions.
     Dockerfile's jai-core `sed` would need changing. In the cloud sandbox, Maven Central refuses some files (404): a
     Gradle init script in `~/.gradle/init.d/` adding `https://maven-central.storage-download.googleapis.com/maven2/`
     as a repository fixes the build.
+- **Reader version 8** since 2026-12-01 (pages have pencil marks taken out before Audiveris reads them). Checked live
+  that day: Warm-ups 59 of 64 bars in 57 s, same as before.
 - **Test environment:** `tests/reader-server.mjs` needs `tesseract-ocr` installed (apt), or its bar-number test fails.
 
 ## Runs
