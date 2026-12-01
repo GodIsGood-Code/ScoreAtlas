@@ -42,7 +42,7 @@ export const CONFIG = {
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "7"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "8"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting

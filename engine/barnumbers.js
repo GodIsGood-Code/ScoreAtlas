@@ -122,3 +122,55 @@ const through = (x, anchors, from, to) => {
 };
 export const printedToReading = (n, anchors) => Math.round(through(n, anchors, 0, 1));
 export const readingToPrinted = (n, anchors) => Math.round(through(n, anchors, 1, 0));
+
+// Repairs a reading's bars with the bar counts printed on the same pages (from the printed bar numbers). The reader's
+// rhythms are often off (a 4/4 bar read as 4.5 or 6.5 beats), so lengths only hint: where a page has fewer bars than
+// printed, the longest bar well over the page's usual length is cut into pieces of about that length (a barline the
+// reader missed); where it has more, the shortest bar well under it joins its shorter neighbor (a barline it
+// imagined). A page whose count can't be made right this way is left as it was. counts: page (1-based) -> bars printed.
+export function repairBars(score, counts) {
+  const ms = score.measures.map((m) => ({ ...m, notes: m.notes.map((n) => ({ ...n })) }));
+  const median = (xs) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 4; };
+  const keep = ["backward", "finalBar", "doubleBar", "dacapo", "dalsegno", "tocoda", "fine", "alFine"];
+  const out = [];
+  let changed = 0;
+  for (const p of [...new Set(ms.map((m) => m.page))]) {
+    const orig = ms.filter((m) => m.page === p);
+    let page = orig.map((m) => ({ ...m, notes: m.notes.slice() }));
+    const want = counts[p], usual = median(orig.map((m) => m.quarters));
+    while (want > 0 && page.length > want) {
+      let best = -1;
+      page.forEach((m, i) => { if (!m.forward && !m.backward && !m.ending && m.quarters < 0.6 * usual && (best < 0 || m.quarters < page[best].quarters)) best = i; });
+      if (best < 0) break;
+      // join with the shorter neighbor on the same line
+      const prev = best > 0 && page[best - 1].system === page[best].system ? best - 1 : -1;
+      const next = best + 1 < page.length && page[best + 1].system === page[best].system ? best + 1 : -1;
+      const j = prev < 0 ? next : next < 0 ? prev : page[prev].quarters <= page[next].quarters ? prev : next;
+      if (j < 0) break;
+      const [a, b] = j < best ? [page[j], page[best]] : [page[best], page[j]];
+      a.notes = a.notes.concat(b.notes.map((n) => ({ ...n, start: n.start + a.quarters })));
+      a.quarters += b.quarters;
+      for (const k of keep) a[k] = a[k] || b[k];
+      if (b.backward) a.times = b.times;
+      page.splice(page.indexOf(b), 1);
+    }
+    while (want > 0 && page.length < want) {
+      let best = -1;
+      page.forEach((m, i) => { if (m.quarters >= 1.7 * usual && (best < 0 || m.quarters > page[best].quarters)) best = i; });
+      if (best < 0) break;
+      const a = page[best];
+      const pieces = Math.max(2, Math.min(want - page.length + 1, Math.round(a.quarters / usual)));
+      const len = a.quarters / pieces, parts = [];
+      for (let k = 0; k < pieces; k++) {
+        const lo = k * len, hi = (k + 1) * len;
+        parts.push({ ...a, quarters: len, notes: a.notes.filter((n) => n.start >= lo - 1e-6 && (k === pieces - 1 || n.start < hi - 1e-6)).map((n) => ({ ...n, start: n.start - lo })),
+          forward: k === 0 && a.forward, ending: k === 0 ? a.ending : null, segno: k === 0 && a.segno, coda: k === 0 && a.coda,
+          ...Object.fromEntries(keep.map((x) => [x, k === pieces - 1 && a[x]])) });
+      }
+      page.splice(best, 1, ...parts);
+    }
+    if (want > 0 && page.length === want && orig.length !== want) { changed++; out.push(...page); } else out.push(...orig);
+  }
+  out.forEach((m, i) => { for (const n of m.notes) n.measure = i; });
+  return { score: { ...score, measures: out }, changed };
+}

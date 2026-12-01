@@ -98,8 +98,9 @@ server sees your internet address as every website does; both are used only to k
 limit), are not stored with the file, and are forgotten at the end of the day.</li>
 </ul>
 <h2>Reading the bar numbers on your pages</h2>
-<p>When the notes come from a cleaner copy laid out differently from your PDF (or you tap <b>Read them from my pages</b> in
-Sheet music options), the app reads the bar numbers printed on your own pages to match the bars to them. It sends only small
+<p>When ScoreAtlas reads the music in a PDF for you (to check the reader's bars against the numbers printed on the pages), when
+the notes come from a cleaner copy laid out differently from your PDF, or when you tap <b>Read them from my pages</b> in Sheet
+music options, the app reads the bar numbers printed on your own pages to match the bars to them. It sends only small
 pictures of the corner where each line of music starts (a few centimeters, where the bar number is printed), never the whole
 page, to the same reader, which reads the digits and deletes the pictures at once. The same rules apply: nothing is kept,
 and the daily limit counts the request the same way.</p>
@@ -172,7 +173,7 @@ Check the microphone and the pedal: the note names should light up as you play.<
 (.mxl, .musicxml) from MuseScore, Audiveris, Sibelius, Finale or Dorico work.</p></details>
 <details><summary>Does my music leave my iPad?</summary>
 <p>Only when ScoreAtlas reads the music in a PDF for you: the PDF goes to ScoreAtlas's reader and is deleted as soon as it has
-been read (and, to match a cleaner copy's bars to your pages, small pictures of where the bar numbers are printed). Everything
+been read (and, to match the bars to your pages, small pictures of where the bar numbers are printed). Everything
 else stays on your device. See the <a href="privacy.html">privacy policy</a>.</p></details>
 
 <h2>Contact</h2>

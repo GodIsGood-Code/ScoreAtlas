@@ -1,7 +1,8 @@
 // Cleaner pages for Audiveris: every page of a PDF is drawn at 300 dpi in shades of gray (pdftoppm), straightened
 // when the scan is curved (a bound book on a scanner or a phone photo: staff lines that bend across the page confuse
 // Audiveris), its paper made white and its ink black-ish (faint scans, gray paper), and the pages are put back into a
-// new PDF. The straightening is the app's own (layout.js, a copy of engine/layout.js kept in step by the tests).
+// new PDF; pencil markings are taken out (removePencil: on the owner's Henle, following on a practice memo went from 47%
+// to 58% of moments on the right bars). The straightening is the app's own (layout.js, a copy of engine/layout.js kept in step by the tests).
 //
 //   node clean.mjs IN.pdf OUT.pdf      (or: import { cleanPdf } from "./clean.mjs")
 import { execFile } from "node:child_process";
@@ -77,7 +78,45 @@ function binarize(gray) {
   return gray;
 }
 
-export function cleanPage(img, { straight = true, contrast = true, bw = false } = {}) {
+// Pencil markings (fingerings, words written in): on a cleaned page printed ink reaches near-black in its middle,
+// pencil never does (its darkest parts stay mid-gray). Every connected mark that never gets that dark is taken out.
+// A pencil line that crosses printed ink joins it and stays (only the parts away from the print go).
+export function removePencil(gray, w, h, { mark = 230, core = 40, minCore = 0.02 } = {}) {
+  const label = new Int32Array(w * h).fill(-1);
+  const stack = new Int32Array(w * h);
+  let removed = 0;
+  const pix = [];
+  for (let start = 0; start < w * h; start++) {
+    if (label[start] !== -1 || gray[start] >= mark) continue;
+    let sp = 0, cores = 0;
+    pix.length = 0;
+    stack[sp++] = start;
+    label[start] = 1;
+    while (sp) {
+      const i = stack[--sp];
+      pix.push(i);
+      if (gray[i] < core) cores++;
+      const x = i % w, y = (i - x) / w;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w) continue;
+          const j = yy * w + xx;
+          if (label[j] === -1 && gray[j] < mark) { label[j] = 1; stack[sp++] = j; }
+        }
+      }
+    }
+    if (cores < Math.max(3, minCore * pix.length)) {
+      for (const i of pix) gray[i] = 255;
+      removed += pix.length;
+    }
+  }
+  return removed;
+}
+
+export function cleanPage(img, { straight = true, contrast = true, bw = false, pencil = true } = {}) {
   let gray = img.gray;
   let curved = 0;
   if (straight) {
@@ -99,6 +138,7 @@ export function cleanPage(img, { straight = true, contrast = true, bw = false } 
     }
   }
   if (contrast) gray = levels(gray === img.gray ? Uint8Array.from(gray) : gray);
+  if (pencil && contrast) removePencil(gray, img.w, img.h);
   if (bw) gray = binarize(gray === img.gray ? Uint8Array.from(gray) : gray);
   return { w: img.w, h: img.h, gray, curved, dpi: img.dpi };
 }
@@ -158,5 +198,5 @@ export async function cleanPdf(inFile, outFile, opts = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [a, b, ...flags] = process.argv.slice(2);
   const dpiFlag = flags.find((f) => f.startsWith("--dpi="));
-  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
+  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), pencil: !flags.includes("--no-pencil"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
 }

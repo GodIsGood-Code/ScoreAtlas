@@ -54,6 +54,8 @@ export const FOLLOW_SETTINGS = {
   // random playing at about 0.65–0.9. The same checks, with these limits:
   score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false, weakRatio: 0.76 },
   weakVotes: 3, // a so-so match on the page showing is taken once this many lookups in a row agree (see weakOnPage)
+  longQuery: 10, // seconds of playing looked at to tell copies of the same music apart ...
+  longRatio: 0.85, // ... one copy must fit that longer stretch this much better than the others
   neighborRatio: 0.75, // before the pianist is heard on their page, the page beside it must fit this much better
   ambiguity: 1.12, // results within this ratio of the best count as equally good (e.g. a repeat) ...
   pageAmbiguity: 1.3, // ... and within this ratio, a copy on the page showing (or the next) still counts as the same music
@@ -149,6 +151,7 @@ export function flatten(lesson) {
     sound: new Uint8Array(length),
     pageAt: new Int16Array(length), // the page showing at each moment while teaching
     fromScore: new Uint8Array(length), // 1 where the section was learned from sheet music
+    barTurns: new Uint8Array(length), // 1 where page turns come from the sheet music's bars (sheet music, or learned from playing)
     measure: new Int16Array(length).fill(-1), // the score measure being played (sheet-music sections only)
     played: new Int16Array(length).fill(-1), // ... and its place in the played order (repeats count twice)
     startOf: new Int32Array(length), // where each moment's section starts ...
@@ -165,6 +168,7 @@ export function flatten(lesson) {
     flat.sound.set(sec.sound, at);
     flat.startOf.fill(at, at, at + sec.length);
     if (sec.fromScore) flat.fromScore.fill(1, at, at + sec.length);
+    if (sec.fromScore || sec.learned) flat.barTurns.fill(1, at, at + sec.length);
     if (sec.measure) flat.measure.set(sec.measure, at);
     if (sec.played) flat.played.set(sec.played, at);
     if (sec.layout) flat.layout = sec.layout; // where each score measure is on the page
@@ -188,7 +192,7 @@ export class Follower {
   // page: the page the pianist is looking at when following starts.
   // onTurn(page, why): show this page; why is "turn" (the music reached a page turn) or "jump"
   // (the pianist went somewhere else in the piece).
-  constructor(lesson, { onTurn, page, settings = FOLLOW_SETTINGS } = {}) {
+  constructor(lesson, { onTurn, page, resume, settings = FOLLOW_SETTINGS } = {}) {
     const s = (seconds) => Math.max(1, Math.round(seconds * FRAME_RATE));
     lesson = flatten(lesson);
     this.lesson = lesson;
@@ -196,7 +200,7 @@ export class Follower {
     // still see that bar): the earliest moment for each turn, a fifth of a second into that bar
     for (const t of lesson.turns) {
       t.earliest = 0;
-      if (!lesson.fromScore[t.frame]) continue;
+      if (!lesson.barTurns[t.frame]) continue;
       let j = t.frame;
       while (j > lesson.startOf[t.frame] && lesson.played[j - 1] === lesson.played[t.frame]) j--;
       t.earliest = Math.min(t.frame, j + Math.round(0.2 * FRAME_RATE));
@@ -219,6 +223,8 @@ export class Follower {
     this.expectJump = true; // right after a pause or a page flip, a jump needs less proof
     this.holdTurns = false; // after a pause, wait until we know whether the pianist went on or restarted
     this.recent = [];
+    this.history = []; // the last `longQuery` seconds of playing, to tell copies of the same music apart
+    this.resumeAt = resume >= 0 ? resume : -1; // where the pianist stopped last time (a lesson frame), if known
     this.pageAt = lesson.pageAt;
     this.page = page || lesson.firstPage;
     this.searcher = new Searcher(lesson, settings);
@@ -227,7 +233,7 @@ export class Follower {
       searchEvery: s(settings.searchEvery), checkEvery: s(settings.checkEvery), jump: s(settings.jumpDistance),
       lost: s(settings.lostAfter), ahead: s(settings.anticipation), back: s(settings.searchBack), flip: s(settings.flipHint),
       holdRelease: s(settings.holdRelease), scoreLead: s(settings.scoreLead || 0), farAgree: s(settings.farAgree),
-      anchor: s(settings.anchorTime || 30),
+      anchor: s(settings.anchorTime || 30), long: s(settings.longQuery || 10),
     };
     this.flip = null;
     // the page on screen when following starts is where the pianist means to begin: it holds like a page they turned
@@ -287,7 +293,7 @@ export class Follower {
   // seconds, so it is scaled by their pace (lesson frames per live frame): playing slower than the lesson, the
   // same lead covers less of the lesson.
   aheadOf(t) {
-    return (this.frames.ahead + (this.lesson.fromScore[t.frame] ? this.frames.scoreLead : 0)) * this.pace();
+    return (this.frames.ahead + (this.lesson.barTurns[t.frame] ? this.frames.scoreLead : 0)) * this.pace();
   }
 
   // Lesson frames per live frame over the last few seconds of tracking (1 until there's enough to tell)
@@ -324,6 +330,8 @@ export class Follower {
 
   push(frame) {
     const F = this.frames;
+    // someone talking: as if it never happened (no pause, no lookup, no step)
+    if (frame.speech) return this.state();
     if (frame.sounding) {
       if (this.silentRun > F.pause) this.afterPause();
       this.silentRun = 0;
@@ -335,6 +343,8 @@ export class Follower {
     this.clock = (this.clock || 0) + 1;
     this.recent.push(frame);
     if (this.recent.length > F.query) this.recent.shift();
+    this.history.push(frame);
+    if (this.history.length > F.long) this.history.shift();
     if (this.flip && --this.flip.left <= 0) this.flip = null;
     if (this.status === "waiting") this.status = "searching";
 
@@ -347,6 +357,7 @@ export class Follower {
 
   afterPause() {
     this.recent = []; // what was played before the pause may be from somewhere else
+    this.history = [];
     this.trail = []; // ... and the pace may be different
     this.expectJump = true;
     this.vote = null;
@@ -491,7 +502,10 @@ export class Follower {
     // Among those, the place just ahead of where we think the pianist is (or was, just before we lost them) comes
     // first, since they usually go on; after a pause, the nearest place behind; then the earliest
     // After a pause the pianist more often goes back (to repeat something): then the nearest place behind comes first
-    const from = this.status === "following" ? this.position : this.lostAt ? this.lostAt.position : -1;
+    // Copies of the same music: what was played just before (up to `longQuery` seconds) usually tells them apart
+    const told = this.longerLook(alike);
+    if (told) return told;
+    const from = this.status === "following" ? this.position : this.lostAt ? this.lostAt.position : this.resumeAt;
     const ahead = (c) => {
       if (from < 0) return Infinity;
       const d = c.frame - from;
@@ -509,6 +523,26 @@ export class Follower {
     // None on or next to the page showing: the pianist jumped without turning the page. The earliest copy is the
     // best guess (moving there still takes lookups agreeing for a while; a page flip corrects it at once)
     return alike.sort((a, b) => cont(a) - cont(b) || a.frame - b.frame)[0];
+  }
+
+  // Among places that fit the last seconds about equally (copies of the same music), the one that fits the longer
+  // stretch played before clearly better (by `longRatio`), else null. Only with enough continuous playing heard.
+  longerLook(alike) {
+    const F = this.frames, h = this.history;
+    if (alike.length < 2 || h.length < F.query + F.minQuery) return null;
+    let sounding = 0;
+    for (const f of h) if (f.sounding) sounding++;
+    if (sounding < 0.6 * h.length) return null;
+    const { row } = this.searcher.search(h);
+    if (!row) return null;
+    const se = this.searcher;
+    const scored = alike.map((c) => {
+      const k = se.coarseIndex(c.frame);
+      let best = Infinity;
+      for (let d = -2; d <= 2; d++) if (row[k + d] !== undefined && se.first[k + d] === se.first[k]) best = Math.min(best, row[k + d]);
+      return { c, cost: best };
+    }).sort((a, b) => a.cost - b.cost);
+    return Number.isFinite(scored[0].cost) && scored[0].cost <= this.cfg.longRatio * scored[1].cost ? scored[0].c : null;
   }
 
   // The best place for the last moment of playing within a few seconds after where the pianist was lost, if it fits
@@ -735,6 +769,26 @@ export class Follower {
     this.turnIndex = turns.findIndex((t) => t.frame - this.aheadOf(t) > j);
     if (this.turnIndex < 0) this.turnIndex = turns.length;
     this.show(this.pageAt[j], "jump");
+  }
+
+  // The pianist showed where they are ("I'm here": they held a bar): played bar p, a played-order index. Following
+  // starts from that bar's beginning (the copy they learned from their own playing, if one covers it), and that place
+  // holds like a page they turned to: for the next half minute of playing, a lookup only moves away with a strong
+  // match well ahead of the best place there. Returns false when the bar isn't in the lesson.
+  tellPlace(p) {
+    const L = this.lesson;
+    let j = -1;
+    for (let k = 0; k < L.length; k++) {
+      if (L.played[k] !== p) continue;
+      if (j < 0 || (!L.fromScore[k] && L.fromScore[j])) j = k;
+      if (!L.fromScore[k]) break;
+    }
+    if (j < 0) return false;
+    this.moveTo(j);
+    this.recent = []; // what was heard before belongs elsewhere
+    this.anchor = { page: this.pageAt[j], until: (this.clock || 0) + this.frames.anchor, seen: true };
+    this.told = { frame: j, clock: this.clock || 0 };
+    return true;
   }
 
   // The pianist turned a page by hand

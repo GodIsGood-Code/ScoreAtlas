@@ -17,10 +17,60 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · **1.0.1** (printed bar numbers, curved scans, rest turns; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · 1.0.1 (printed bar numbers, curved scans, rest turns) · **1.1** (Learn from my playing, speech filter, I'm here, pencil removal; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.1 (the owner's big run, build 13):** the owner asked to try note listening, six reading ideas, Learn from my playing
+  (guards against the wrong place and mistakes "really really good"), a speech filter, an "I'm here" tap, rhythm,
+  picking up where they left off; implement only what measures better. Measured on the Schumann memo by
+  `multistart` (follow from 16 starting points, 90 s each, right bars ±2 against the note-transcription truth; one
+  pass through the memo swings ±5 points by chance) plus all synthetic suites (unchanged: 24/24, 44/45 31/32 0 stray,
+  14/14, rondo 42/42, score-eval all pass). **Shipped:**
+  **Learn from my playing** (`engine/learn.js`, `learnFromSession` after Stop, Settings `setLearn` on by default,
+  `#forgetLearnedBtn`): `candidates()` takes runs of the PracticeLog (refined path), whole bars only, cut at pauses
+  (≥ 0.6 s), slow bars (1.4x neighbors), unsteady tempo (±60%), flagged frames (speech, metronome clicking), never the
+  run's first/last bar, ≥ 4 bars and 6 s; the place is checked against the sheet music alone (whole-stretch search
+  lands within a bar of the follower's place, fit ≤ 0.72 of the background, a rival outside the stretch's bars ≥ 1/0.8
+  worse) and bar by bar with 2.5 s windows (look-alike bars, e.g. refrains/recapitulation, are cut out); candidates wait
+  in `<key>|pending` (tagged with the score section's taughtAt) until a second take matches (`agree`: subsequence DTW
+  cost ≤ 0.075 on the shared bars); `learnedSection` makes a taught-like section with `learned`, `bars`, `played`,
+  `measure`, turns from the sheet music's pages a beat early (follower: `barTurns` gives them scoreLead and earliest);
+  newer replaces older learned sections of mostly the same bars; ≤ 20 min learned, 10 min pending; not with one hand;
+  dropped when the sheet music is re-added. `tests/learn-eval.js` (A A B A: 0 wrong bars, A's copies never learned, B
+  learned, turns still on time with wrong notes). On the memo nothing passes yet (following isn't sure for long enough;
+  one stretch refused for a look-alike place 0.51 vs 0.56): learning needs confident following first.
+  **Speech filter** (features.js `speech()`): a piano's strongest peaks sit on the semitone grid (memo: 10 cents median),
+  a voice's don't (25), and a voice's spectrum keeps changing: averaged over the last 0.5 s of sound (window restarts
+  after 1 s of quiet), deviation > 20 cents and correlation with 40 ms before < 0.88, on/off after 8 frames; the
+  piano's own tuning is learned. `frame.speech`: the follower ignores such frames entirely (treating talk as silence
+  cost 3 points through pause logic); teach/learn skip them. Memo: page changes while talking 6/3 → 0; talking that
+  reaches the follower 47% → 23%; no false alarms on any synthetic performance.
+  **Longer look** (`longerLook`, `longQuery` 10 s, `longRatio` 0.85): when several places fit the last 2.5 s alike
+  (copies), the one fitting the last 10 s clearly better wins. Memo 46.0% → 47.9% (with the speech filter 47.4%).
+  **I'm here**: press and hold a bar 0.5 s (`holdBar`, `barAt`): following → `follower.tellPlace(p)` (moveTo the bar's
+  first frame, a learned copy preferred, anchor on that page as if turned to, `seen`); idle → starts Follow there.
+  **Pick up where you left off**: `<key>|last` { played, page } saved at Stop (`noteLastPlace`), passed as `resume` when
+  Follow starts on that page ±1: `choose()` uses it as `from` for copies. `tests/im-here.cjs`.
+  **Pencil removal** on the server (clean.mjs `removePencil`, default on, `--no-pencil`): marks whose darkest pixel never
+  reaches near-black (8-connected components under 230 with < 2% pixels under 40) are erased; thin printed slurs and
+  accents go too. Henle 26/31 pages exact (25 before); memo following 47.4% → **57.8%**. Reader VERSION 8.
+  **Bar repair** (`repairBars` in barnumbers.js; app: `printedCounts` from `pageBarNumbers` when the reader read the
+  pianist's own PDF, kept in options): too few bars on a page → the longest bar ≥ 1.7x the page's median cut into
+  pieces; too many → the shortest < 0.6x joined to its shorter neighbor on the line; pages that can't be made right are
+  left. Test set (18 pages): 9 → 13 exact (with real Audiveris 5.9 output 9 → 11–12).
+  **Note listening speed test** (Help → microphone check, `#noteSpeedBtn`) for the owner to report the iPad's number.
+  **Not shipped (measured):** following by notes (Basic Pitch frames → chroma, reference straight from the written notes,
+  floor 0.2): memo lookups 52% → 58% right, single pass 47% → 50%, but the model runs at 0.6x real time on a 4-core
+  processor here (needs ~3x live); iPad graphics-chip speed unknown → the speed test. Mixing sound and notes: no
+  better. Pedal filter: worse (see below). Audiveris "poor quality" (`-constant
+  org.audiveris.omr.sheet.Profiles.defaultQuality=Poor`): 54.2% alone, 55.3% with pencil removal (pencil alone 57.8%).
+  Combining two editions (Henle ∩ Peters notes by bar alignment): 47% → 31–37%. OpenScore: no Schumann concerto
+  (songs and string quartets). homr (vision transformer OMR, pip, onnxruntime): bar counts 28/31 Henle pages (with every
+  other line kept where it joins the solo and Klavier II into one part), memo 58.6% ≈ pencil-Audiveris 57.8%, but
+  30–100 s a page on 4 busy cores (Audiveris ~20 s): over the 45 min job limit on the 2-vCPU server for 31 pages, no
+  repeats/structure checked, extra Python stack. Scratchpad tools: `notes/noteeval.mjs`, `notes/multistart.mjs`,
+  `notes/learneval.mjs`, `notes/speech.mjs`, `full/renum.mjs`, `homr/assemble.mjs`.
 - **1.0.1 (the Schumann test, build 11):** the owner read their Henle two-piano Schumann concerto (31 pages, scanned from
   a bound book: curved staff lines, pencil markings, four staves a line) from a cleaner copy (Edition Peters solo edition,
   21 pages, tutti printed in the piano staves, no bar numbers); memo of a practice session (files only in the scratchpad).
@@ -645,6 +695,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     system's count chosen by dynamic programming over barline clarity plus a share-by-width prior.
   - `hearing.js`: the "Hearing" note display.
   - `trouble.js`: `troubleSpots(sessions, count)` and `troubleText` (see Test 16).
+  - `learn.js`: Learn from my playing (see 1.1).
   - `notecheck.js`: wrong-note detection. `expectedNotes(bars, measures)` times the written notes from the bar entry
     times; `checkNotes(expected, heard)`: written and heard chords lined up by dynamic programming (`alignTimes`, so
     rubato inside a bar doesn't count as missing), then a written note is fine if heard at its pitch within 0.15 s (or
@@ -708,6 +759,8 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     (overlaps, cut-off text, text off the screen); run it after any UI change. Screenshots in tests/output/long-text/.
   - `node tests/barnumbers-unit.js` and `NODE_PATH="$(npm root -g)" node tests/barnumbers-app.cjs`: printed bar numbers
     (the solver on made-up OCR; the Warm-ups read in the browser through a local reader with Tesseract installed).
+  - `node tests/learn-eval.js`: Learn from my playing on the A A B A performances (needs score-eval's files).
+  - `NODE_PATH="$(npm root -g)" node tests/im-here.cjs`: I'm here, the last place kept, the speed test, the setting.
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
   - `node tests/reader-server.mjs`: the reading server with a stand-in Audiveris (`tests/fake-audiveris.sh`): CORS,
     reading with progress, the file, deletion, not a PDF, page limit, failure, queue, daily limit (`REAL=1

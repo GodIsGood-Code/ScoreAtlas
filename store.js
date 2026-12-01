@@ -55,7 +55,7 @@ export async function removePiece(key) {
   await run("files", "readwrite", (s) => { s.delete(`piece|${key}`); return s.delete(`meta|${key}`); });
   // and what the app learned about it: the lesson, Pencil markings, practice history
   await run("lessons", "readwrite", (s) => {
-    s.delete(key); s.delete(`${key}|marks`); s.delete(`${key}|bookmarks`); s.delete(`${key}|ignore`); s.delete(`${key}|takes`); s.delete(`${key}|read`); s.delete(`${key}|bars`);
+    s.delete(key); s.delete(`${key}|marks`); s.delete(`${key}|bookmarks`); s.delete(`${key}|ignore`); s.delete(`${key}|takes`); s.delete(`${key}|read`); s.delete(`${key}|bars`); s.delete(`${key}|pending`); s.delete(`${key}|last`);
     s.delete(IDBKeyRange.bound(`${key}|take|`, `${key}|take|\uffff`)); // kept recordings
     return s.delete(`${key}|practice`);
   }).catch(() => {});

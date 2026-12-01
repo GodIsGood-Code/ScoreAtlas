@@ -292,6 +292,7 @@
       <section class="group">
         <h3>While following</h3>
         <label class="switch"><input id="setHighlight" type="checkbox"><span><b>Highlight the bar being played</b><small>With sheet music added</small></span></label>
+        <label class="switch"><input id="setLearn" type="checkbox"><span><b>Learn from my playing</b><small>Passages you play smoothly twice, at a place the sheet music confirms, are kept, so following matches your own piano there</small></span></label>
         <label class="switch"><input id="setAwake" type="checkbox"><span><b>Keep the screen on</b><small>So the iPad doesn't dim while you play</small></span></label>
       </section>
       <section class="group">
@@ -311,7 +312,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 1.0.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed when matching a cleaner copy, go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 1.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -382,6 +383,9 @@
       <details><summary>Following and practicing</summary>
         <ul>
           <li>Start anywhere, stop, repeat, go back or skip ahead: ScoreAtlas finds you again. After skipping, turn to that page yourself and it finds you within a second.</li>
+          <li><b>I'm here</b>: press and hold a bar for half a second (with sheet music) and following goes on from that bar at once. When ScoreAtlas isn't listening yet, holding a bar starts Follow from there. Next time you open the piece on the page where you stopped, it expects you to pick up there.</li>
+          <li><b>Learn from my playing</b> (Settings, on by default): passages you play smoothly twice, at a place the sheet music confirms, are kept, so following matches your own piano there. Passages that sound like music elsewhere in the piece are never learned. <b>Piece → Forget what it learned</b> clears them.</li>
+          <li>Talking is ignored: ScoreAtlas hears when someone speaks and doesn't move the page for it.</li>
           <li>Everything for practicing is in the <b>Practice</b> menu at the top.</li>
           <li><b>Loop a passage</b>: then tap the first and the last bar. Each repetition is counted with its tempo.</li>
           <li><b>Trouble spots</b>: the passages where you hesitated, slowed down or missed notes lately. Tap one: it loops with the metronome a little slower, and each clean time steps the tempo up.</li>
@@ -432,6 +436,11 @@
         <div class="level" aria-hidden="true"><i id="earLevel"></i></div>
         <p class="note" id="earNote" hidden></p>
         <p class="seen">Pedal keys received: <span id="keysSeen">none yet</span></p>
+      </div>
+      <div class="speed-test">
+        <p><b>Note listening speed.</b> A test for a coming feature (following by the notes it hears, not only their sound): how fast this iPad recognizes notes. It takes about half a minute; nothing is recorded.</p>
+        <button id="noteSpeedBtn" class="btn small" type="button">Test note listening speed</button>
+        <p class="note" id="noteSpeedText" role="status"></p>
       </div>
       </details>
       <div class="actions"><button id="helpTour" class="btn small" type="button">Show the welcome tour</button></div>
@@ -506,6 +515,7 @@
           <button id="scoreBtn" class="btn small" type="button">Add a sheet music file</button>
           <button id="teachBtn" class="btn small" type="button" aria-pressed="false">Teach</button>
           <button id="forgetBtn" class="btn small quiet" type="button" hidden>Forget</button>
+          <button id="forgetLearnedBtn" class="btn small quiet" type="button" hidden>Forget what it learned</button>
           <input id="scoreInput" type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
           <input id="cleanInput" type="file" accept="application/pdf,.pdf" hidden>
         </div>

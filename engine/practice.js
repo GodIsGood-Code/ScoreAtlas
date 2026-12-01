@@ -40,6 +40,7 @@ export class PracticeLog {
     this.sound = more(this.sound || new Uint8Array(0), size);
     this.pos = more(this.pos || new Int32Array(0), size);
     this.moves = more(this.moves || new Int32Array(0), size);
+    this.flag = more(this.flag || new Uint8Array(0), size); // 1: leave this moment out of learning (speech, the metronome)
     this.chroma = more(this.chroma || new Float32Array(0), size * 12);
     this.onset = more(this.onset || new Float32Array(0), size * 12);
     this.size = size;
@@ -47,7 +48,7 @@ export class PracticeLog {
 
   // Every live frame: position = the follower's lesson frame when it's sure of the pianist, else -1; moves = its
   // count of jumps (a jump starts a new run)
-  record(frame, position, moves) {
+  record(frame, position, moves, flag = 0) {
     if (this.n >= 60 * 60 * RATE) return; // an hour is plenty
     if (this.n === this.size) this.grow(this.size * 2);
     const i = this.n++;
@@ -57,6 +58,7 @@ export class PracticeLog {
     this.sound[i] = frame.sounding ? 1 : 0;
     this.pos[i] = position >= 0 && this.lesson.played[position] >= 0 ? position : -1;
     this.moves[i] = moves;
+    this.flag[i] = flag ? 1 : 0;
   }
 
   frameAt(i) {

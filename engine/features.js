@@ -26,6 +26,11 @@ export const SETTINGS = {
   onsetDecay: 0.85, // how long a struck note stays "just struck" (per frame)
   peakDecay: 0.995, // the note display compares against recent loudness, forgotten over a few seconds
   displayRangeDb: 25, // the note display shows notes down to this many dB below the loudest
+  // Speech: a piano's strongest partials sit on the semitone grid (about 10 cents off on the owner's memo), a speaking
+  // voice's anywhere (about 25), and a voice's spectrum changes all the time; over the last half second
+  speechCents: 20, // average distance of the strongest peaks from the grid above which it may be a voice ...
+  speechStable: 0.88, // ... when the spectrum also changes this much (correlation with 40 ms before under this)
+  speechOn: 8, // frames (0.16 s) of that in a row before it counts as talking, and as many without to end it
 };
 
 function hann(n) {
@@ -87,6 +92,65 @@ export class FeatureExtractor {
     this.onsetEnv = new Float64Array(12);
     this.prevShown = new Float64Array(PITCHES);
     this.peak = 0;
+    // speech detection (see SETTINGS.speechCents)
+    this.spLo = Math.max(1, Math.floor(100 / binHz));
+    this.spHi = Math.min(this.size / 2 - 1, Math.ceil(1500 / binHz));
+    this.spPeakHi = Math.min(this.size / 2 - 1, Math.ceil(1200 / binHz));
+    this.spLog = [new Float64Array(this.spHi - this.spLo), new Float64Array(this.spHi - this.spLo)];
+    this.spDev = new Float64Array(25);
+    this.spCorr = new Float64Array(25);
+    this.spAt = 0;
+    this.spRun = 0;
+    this.spQuiet = 0;
+    this.spTuneX = 1; // the instrument's tuning (offset from A440's grid), as a running average on the circle
+    this.spTuneY = 0;
+    this.speaking = false;
+    this.binHz = binHz;
+  }
+
+  // Is someone talking? (no music then: the follower ignores it)
+  speech(power, sounding) {
+    const { spLo: lo, spHi: hi, spPeakHi, binHz, cfg } = this;
+    const peaks = [];
+    for (let b = lo; b < spPeakHi; b++) if (power[b] > power[b - 1] && power[b] >= power[b + 1]) peaks.push(b);
+    peaks.sort((x, y) => power[y] - power[x]);
+    const off = Math.atan2(this.spTuneY, this.spTuneX) / (2 * Math.PI); // in semitones, -0.5..0.5
+    let dev = 0, n = 0, sx = 0, sy = 0;
+    for (const p of peaks.slice(0, 6)) {
+      const A = Math.log(power[p - 1] + 1e-20), B = Math.log(power[p] + 1e-20), C = Math.log(power[p + 1] + 1e-20);
+      const den = A - 2 * B + C;
+      const f = (p + (den ? (A - C) / (2 * den) : 0)) * binHz, m = 69 + 12 * Math.log2(f / 440);
+      const frac = m - Math.round(m);
+      sx += Math.cos(2 * Math.PI * frac); sy += Math.sin(2 * Math.PI * frac);
+      const r = frac - off;
+      dev += Math.abs(r - Math.round(r)) * 100;
+      n++;
+    }
+    const L = this.spLog[this.index & 1], P = this.spLog[(this.index + 1) & 1];
+    let ma = 0, mb = 0;
+    for (let b = lo; b < hi; b++) { L[b - lo] = Math.log(power[b] + 1e-18); ma += L[b - lo]; mb += P[b - lo]; }
+    ma /= L.length; mb /= L.length;
+    let sa = 0, sb = 0, sab = 0;
+    for (let i = 0; i < L.length; i++) { const x = L[i] - ma, y = P[i] - mb; sa += x * x; sb += y * y; sab += x * y; }
+    const corr = sab / Math.sqrt(sa * sb + 1e-20);
+    // averaged over the last half second of sound only (the room's noise between sounds is off the grid too); a
+    // second of quiet starts it afresh
+    if (!sounding) { if (++this.spQuiet > 50) this.spAt = 0; }
+    else {
+      this.spQuiet = 0;
+      const k = this.spAt++ % 25;
+      this.spDev[k] = n ? dev / n : 0;
+      this.spCorr[k] = corr;
+    }
+    let d = 0, c = 0;
+    for (let i = 0; i < 25; i++) { d += this.spDev[i]; c += this.spCorr[i]; }
+    d /= 25; c /= 25;
+    const voice = sounding && this.spAt >= 25 && d > cfg.speechCents && c < cfg.speechStable;
+    // the piano's own tuning, learned while it isn't a voice (a piano tuned to A442 sits 8 cents off the grid)
+    if (sounding && !voice && n) { this.spTuneX = 0.995 * this.spTuneX + 0.005 * sx / n; this.spTuneY = 0.995 * this.spTuneY + 0.005 * sy / n; }
+    if (voice === this.speaking) this.spRun = 0;
+    else if (++this.spRun >= cfg.speechOn) { this.speaking = voice; this.spRun = 0; }
+    return this.speaking;
   }
 
   // For the note display: per note name, how strongly it sounds (0–1, relative to recent loudness)
@@ -170,6 +234,8 @@ export class FeatureExtractor {
     for (const k of bins) floor += noise[k];
     const warming = this.warm > 0;
     const sounding = !warming && !deadInput && total > cfg.soundMargin * floor;
+    const loud = sounding;
+    const speech = cfg.speechCents > 0 && this.speech(power, loud); // (the follower ignores these moments)
     E.fill(0);
     NE.fill(0);
     for (let i = 0; i < bins.length; i++) {
@@ -179,7 +245,7 @@ export class FeatureExtractor {
       if (deadInput) {
         // leave the estimate alone
       } else if (warming) n += 0.3 * (s - n);
-      else if (!sounding) n += cfg.noiseFollow * (s - n);
+      else if (!loud) n += cfg.noiseFollow * (s - n);
       else n = s < n ? n + cfg.noiseFall * (s - n) : n * this.noiseRise;
       noise[k] = n;
       NE[pitchOf[i]] += weights[i] * n;
@@ -227,6 +293,7 @@ export class FeatureExtractor {
       time: this.samples / this.sampleRate,
       levelDb,
       sounding,
+      speech,
       chroma,
       onset,
       onsetStrength: strength,

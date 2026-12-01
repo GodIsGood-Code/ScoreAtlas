@@ -5,7 +5,7 @@
 import { Microphone } from "./listen.js";
 import { NOTE_NAMES, BLACK_KEYS, FRAME_RATE } from "./engine/features.js";
 import { Hearing } from "./engine/hearing.js";
-import { makeLesson, addSection, sectionsOf, Follower, FOLLOW_SETTINGS } from "./engine/follower.js";
+import { makeLesson, addSection, sectionsOf, Follower, FOLLOW_SETTINGS, flatten as flattenLesson } from "./engine/follower.js";
 import { loadLesson, saveLesson, forgetLesson, loadLastFile, saveLastFile, keepData, savePiece, loadPiece, loadMeta, putMeta, removePiece, loadSetlists, saveSetlists, listMeta } from "./store.js";
 import { Marks, INKS, STAMPS, drawStamp } from "./marks.js";
 import * as marksModule from "./marks.js"; // read loosely: an old copy has no MARKS_BUILD (a missing named import would stop the app)
@@ -22,10 +22,11 @@ import { expectedNotes, checkNotes, noteName } from "./engine/notecheck.js";
 import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers } from "./engine/score.js";
 import { scoreSection } from "./engine/scorelesson.js";
 import { findMeasures, findMeasuresByCount, systemCounts, systemsOnPage, staffInkInBoxes } from "./engine/layout.js";
-import { solveBarNumbers, barMap, printedToReading, readingToPrinted } from "./engine/barnumbers.js";
+import { solveBarNumbers, barMap, printedToReading, readingToPrinted, repairBars } from "./engine/barnumbers.js";
 import { MeasureMarker } from "./engine/marker.js";
 import { PracticeLog, busiestPassages } from "./engine/practice.js";
 import { Recorder } from "./engine/recorder.js";
+import { candidates as learnCandidates, learn, barsOf } from "./engine/learn.js";
 
 // the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
 const reader = new Reader({
@@ -76,6 +77,7 @@ const loopBtn = $("loopBtn"), reportPanel = $("report");
 let historyTab = "session"; // the Practice history panel's tab: session, takes or journal
 let practice = null; // PracticeLog while following with sheet music
 let sessionHands = "both";
+let lastPlace = null; // where following stood when the last session stopped: { key, played, page } (kept with the piece)
 let lastReport = null; // the most recent session's report
 let loop = null; // { from, to } measure indices of the passage being looped
 let loopPick = 0; // 1: waiting for the first bar to be tapped, 2: for the last
@@ -96,7 +98,7 @@ const marks = new Marks({
 let setlist = null; // { list: { id, name, items }, index } while playing a setlist
 
 // Settings (kept on this iPad)
-const settings = { turnShift: 0, highlight: true, tapTurns: true, awake: true, theme: "auto" };
+const settings = { turnShift: 0, highlight: true, tapTurns: true, awake: true, theme: "auto", learn: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("pt-settings") || "{}")); } catch {}
 const saveSettings = () => { try { localStorage.setItem("pt-settings", JSON.stringify(settings)); } catch {} };
 function applyTheme() {
@@ -158,8 +160,9 @@ async function openPdf(data, name) {
   if (old) old.destroy();
   await show(1);
   const key = state.key;
-  const [lesson, marked] = await Promise.all([loadLesson(key), loadLesson(`${key}|marks`)]);
+  const [lesson, marked, last] = await Promise.all([loadLesson(key), loadLesson(`${key}|marks`), loadLesson(`${key}|last`).catch(() => null)]);
   if (state.key === key) {
+    lastPlace = last && last.key === key ? last : null;
     marksKey = key;
     marks.load(marked);
     state.lesson = lesson || null;
@@ -557,9 +560,13 @@ async function startFollow() {
   let lesson = state.lesson;
   try { lesson = handLesson(hands); } catch { hands = "both"; }
   mode = "follow";
+  // Pick up where you left off: the bar the follower was at when the last session stopped, when this is still the page
+  // it was on (or the one before or after): copies of the same music elsewhere then lose to that place
+  const last = lastPlace && lastPlace.key === state.key && Math.abs(lastPlace.page - state.page) <= 1 ? lastPlace : null;
   // Start from the page on screen: the pianist may begin anywhere, and the page is a hint where
   follower = new Follower(lesson, {
     page: state.page,
+    resume: last ? resumeFrame(lesson, last.played) : -1,
     settings: followSettings(),
     onTurn: (page, why) => {
       // Looping a passage that ends on this page: the music reaching the page's end means the pianist is about to go
@@ -591,8 +598,22 @@ async function startFollow() {
   }
 }
 
+function resumeFrame(lesson, p) {
+  const L = flattenLesson(lesson);
+  for (let j = 0; j < L.length; j++) if (L.played[j] === p) return j;
+  return -1;
+}
+function noteLastPlace() {
+  if (!follower || follower.status !== "following") return;
+  const p = follower.lesson.played[follower.position];
+  if (p < 0) return;
+  lastPlace = { key: state.key, played: p, page: follower.pageAt[follower.position] };
+  saveLesson(`${state.key}|last`, lastPlace).catch(() => {});
+}
+
 function stopMode(quiet = false) {
   if (mode === "teach") teach = null;
+  if (mode === "follow") noteLastPlace();
   if (mode === "replay") { stopReplay(); return; }
   if (mode === "follow") keepRecording();
   if (mode === "follow" && !quiet && practice && practice.n > 10 * FRAME_RATE) finishPractice();
@@ -638,6 +659,9 @@ window.pageTurner = {
   get hearing() { return hear ? { played: hearPlayed(), speed: hear.speed } : null; },
   get loop() { return loop ? { ...loop } : null; },
   get zoom() { return { ...zoom }; },
+  get followBar() { return follower && follower.status === "following" && follower.lesson.played[follower.position] >= 0 ? follower.lesson.measure[follower.position] : null; },
+  get lastPlace() { return lastPlace ? { ...lastPlace } : null; },
+  get learned() { return sectionsOf(state.lesson).filter((s) => s.learned).map((s) => s.bars); },
   get replaying() { return replay ? { title: replay.R.title || "Last session", duration: replay.R.duration } : null; },
 };
 
@@ -652,7 +676,7 @@ function onFrame(frame) {
     const st = follower.push(frame);
     if (practice) {
       const sure = follower.status === "following" && !follower.unsure;
-      practice.record(frame, sure ? follower.position : -1, follower.moves || 0);
+      practice.record(frame, sure ? follower.position : -1, follower.moves || 0, (metro.running && metro.sound) || frame.speech);
       if (loop) loopFrame(frame, sure);
     }
     restTurn(frame);
@@ -751,7 +775,9 @@ function updateLessonInfo() {
   forgetBtn.hidden = !sections.length || mode !== "idle";
   resetForget();
   const fromScore = sections.find((s) => s.fromScore);
-  const taught = sections.filter((s) => !s.fromScore);
+  const taught = sections.filter((s) => !s.fromScore && !s.learned);
+  const learnedSecs = sections.filter((s) => s.learned);
+  $("forgetLearnedBtn").hidden = !learnedSecs.length || mode !== "idle";
   const parts = [];
   if (fromScore) {
     const placed = fromScore.layout ? fromScore.layout.filter(Boolean).length : 0;
@@ -762,6 +788,10 @@ function updateLessonInfo() {
     const secs = taught.reduce((n, s) => n + s.length, 0) / FRAME_RATE;
     const turns = taught.reduce((n, s) => n + s.turns.length, 0);
     parts.push(`Taught: ${plural(taught.length, "section")}, ${clock(secs)} of music, ${plural(turns, "page turn")}.`);
+  }
+  if (learnedSecs.length && fromScore) {
+    const bars = learnedSecs.map((x) => `${barName(fromScore, (fromScore.order || [])[x.bars[0]] ?? x.bars[0])}–${barName(fromScore, (fromScore.order || [])[x.bars[1]] ?? x.bars[1])}`);
+    parts.push(`Learned from your playing: bars ${bars.join(", ")}.`);
   }
   if (!state.pdf) el.textContent = "";
   else el.textContent = parts.length ? parts.join(" ") : "This piece has no sheet music and hasn't been taught yet.";
@@ -826,7 +856,7 @@ applyBtn.addEventListener("click", () => {
   const parts = chosen.length && chosen.length < all.length ? chosen : null;
   const pageStarts = parsePageStarts(barsInput.value);
   const firstPage = Math.max(1, parseInt($("startPageInput").value, 10) || 1);
-  addScore(section.scoreFile, section.name, { parts, pageStarts, firstPage });
+  addScore(section.scoreFile, section.name, { parts, pageStarts, firstPage, printedCounts: (section.options && section.options.printedCounts) || null });
   backToMusic();
 });
 
@@ -982,18 +1012,46 @@ loopBtn.addEventListener("click", () => {
   backToMusic();
 });
 
-function pickLoopBar(x, y) {
+// the score measure under a point of the screen, or -1
+function barAt(x, y) {
   const sec = scoreSectionOf();
-  if (!sec || !sec.layout) return;
-  let m = -1;
+  if (!sec || !sec.layout) return -1;
   for (const e of shown) {
     const r = e.canvas.getBoundingClientRect(), k = cropOf(e.canvas);
     const sx = (x - r.left) / r.width, sy = (y - r.top) / r.height;
     if (sx < 0 || sx > 1 || sy < e.y0 || sy > e.y1) continue;
     const fx = k.x0 + sx * (k.x1 - k.x0), fy = k.y0 + sy * (k.y1 - k.y0); // on the whole page
-    m = sec.layout.findIndex((b) => b && b.page === e.page && fx >= b.x0 && fx <= b.x1 && fy >= b.y0 && fy <= b.y1);
-    if (m >= 0) break;
+    const m = sec.layout.findIndex((b) => b && b.page === e.page && fx >= b.x0 && fx <= b.x1 && fy >= b.y0 && fy <= b.y1);
+    if (m >= 0) return m;
   }
+  return -1;
+}
+
+// "I'm here": press and hold a bar. While following, following goes on from that bar at once; otherwise Follow starts
+// there. A measure played twice (repeats) means the time through nearest ahead of where the follower is.
+async function holdBar(x, y) {
+  const sec = scoreSectionOf(), m = barAt(x, y);
+  if (!sec || m < 0 || !state.lesson) return;
+  if (mode === "idle") {
+    if (hands !== "both") return; // (one-hand lessons follow differently; plain Follow handles them)
+    await startFollow();
+    if (mode !== "follow" || !follower) return;
+  }
+  if (mode !== "follow" || !follower || !follower.lesson.order) return;
+  const order = follower.lesson.order, cur = follower.status === "following" ? follower.lesson.played[follower.position] : -1;
+  const ps = [];
+  for (let p = 0; p < order.length; p++) if (order[p] === m) ps.push(p);
+  if (!ps.length) return;
+  const p = ps.find((x) => x >= cur - 1) ?? ps[0];
+  if (!follower.tellPlace(p)) return;
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+  flashMode(`Following from bar ${barName(sec, m)}`);
+}
+
+function pickLoopBar(x, y) {
+  const sec = scoreSectionOf();
+  if (!sec || !sec.layout) return;
+  const m = barAt(x, y);
   if (m < 0) { toast("Tap inside a bar (turn pages with the arrows or the pedal)", 2200); return; }
   if (loopPick === 1) {
     loopFirst = m;
@@ -1077,6 +1135,29 @@ function finishPractice() {
   }).catch(() => {});
   renderReport();
   setReport(true);
+  learnFromSession(practice, sec, key).catch((err) => console.warn("learning failed", err));
+}
+
+// Learn from my playing (engine/learn.js): after a session with sheet music, passages played smoothly, confirmed by
+// the sheet music as being where the app thought, and matched by a second take, become sections of the pianist's own
+// playing. Not with one hand only (the passage would be half the music); speech and metronome clicks are left out.
+async function learnFromSession(log, sec, key) {
+  if (!settings.learn || !sec || sessionHands !== "both" || !log || !log.lesson.order) return;
+  const order = Array.from(log.lesson.order), measures = barsOf(sec, barInfoOf(sec));
+  await breathe();
+  const fresh = learnCandidates(log, sec, order, measures, followSettings(), (i) => log.flag[i] === 1);
+  if (!fresh.length || state.key !== key) return;
+  const kept = await loadLesson(`${key}|pending`).catch(() => null);
+  const pending = kept && kept.scoreTag === sec.taughtAt ? kept.pending : [];
+  const learned = sectionsOf(state.lesson).filter((s) => s.learned);
+  const r = learn({ fresh, pending, learned, order, measures, settings: followSettings() });
+  await saveLesson(`${key}|pending`, { scoreTag: sec.taughtAt, pending: r.pending });
+  if (!r.added.length || state.key !== key || mode !== "idle") return;
+  state.lesson = { version: 2, sections: [...sectionsOf(state.lesson).filter((s) => !s.learned), ...r.sections] };
+  await saveLesson(key, state.lesson);
+  updateLessonInfo();
+  const names = r.added.map((x) => `${barName(sec, order[x.from])}–${barName(sec, order[x.to])}`);
+  toast(`Learned from your playing: bars ${names.join(", ")}. Following there now listens for your own piano.`, 5000);
 }
 
 function setReport(open) {
@@ -1643,6 +1724,14 @@ async function addScore(bytes, name, options = {}) {
     if (options.parts === undefined) options = { ...options, parts: suggestParts(full.parts).mine };
     let score = keepParts(full, options.parts);
     const byBars = !!(options.pageStarts && options.pageStarts.length);
+    // sheet music read from this very PDF: bars split or joined by the reader are mended to the counts printed on the
+    // pages (a pickup bar on page 1 isn't counted by the printed numbers)
+    if (options.printedCounts && !byBars && (options.firstPage || 1) === 1) {
+      const counts = { ...options.printedCounts }, ms = score.measures;
+      const q = ms.map((m) => m.quarters).sort((a, b) => a - b), usual = q[q.length >> 1] || 4;
+      if (counts[1] && ms.length && ms[0].quarters < 0.75 * usual) counts[1]++;
+      score = repairBars(score, counts).score;
+    }
     const firstPage = Math.max(1, Math.min(state.count, Math.round(options.firstPage || 1)));
     // with bar numbers typed or read from the pianist's pages: the numbers printed at the start of each line, when
     // the app has read them, say how many bars each line holds and which bar each box is
@@ -1726,7 +1815,7 @@ async function addScore(bytes, name, options = {}) {
     Object.assign(section, {
       layout, rests, measures: score.measures.length, pages: score.pages, name,
       order: Int16Array.from(playOrder(score)), // played-order index -> measure, for the highlight
-      scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage },
+      scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage, printedCounts: options.printedCounts || null },
       barAnchors: anchors,
       readByApp: !!(options.readByApp || (options.readByApp === undefined && sec0ReadByApp(bytes))),
       layoutVersion: LAYOUT_VERSION,
@@ -1735,7 +1824,9 @@ async function addScore(bytes, name, options = {}) {
       barInfo: score.measures.map((m, i) => ({ number: anchors ? String(barNo[i]) : m.number, quarters: m.quarters, tempo: m.tempo })),
     });
     // replace any earlier sheet music; taught sections stay (they're used where they fit better)
-    state.lesson = { version: 2, sections: [section, ...sectionsOf(state.lesson).filter((s) => !s.fromScore)] };
+    // (what was learned from the pianist's playing belongs to the old sheet music's bars: it goes with it)
+    state.lesson = { version: 2, sections: [section, ...sectionsOf(state.lesson).filter((s) => !s.fromScore && !s.learned)] };
+    forgetLesson(`${state.key}|pending`).catch(() => {});
     setStatus(null);
     updateLessonInfo();
     updateButtons();
@@ -1784,6 +1875,38 @@ forgetBtn.addEventListener("click", () => {
   updateLessonInfo();
   updateButtons();
   toast("Forgot everything this piece learned. Tap Teach to start again.", 3000);
+});
+
+// How fast this device's note recognizer runs (Help, under the microphone check): following by the notes heard would
+// need it several times faster than real time. 15 s of a synthesized chord progression, timed.
+$("noteSpeedBtn").addEventListener("click", async () => {
+  const btn = $("noteSpeedBtn"), out = $("noteSpeedText");
+  btn.disabled = true;
+  out.textContent = "Loading the note recognizer…";
+  try {
+    const { hearNotes, loadModel } = await import("./pitch.js");
+    const m = await loadModel();
+    const notes = [];
+    for (let k = 0; k < 30; k++) for (const d of [0, 4, 7]) notes.push({ midi: 48 + ((k * 5) % 12) + d, t0: k * 0.5, t1: k * 0.5 + 0.45 });
+    const audio = synthesize(notes, 22050);
+    await hearNotes(audio.subarray(0, 22050 * 2), 22050); // warm up
+    out.textContent = "Listening…";
+    const t0 = performance.now();
+    await hearNotes(audio.subarray(0, 22050 * 15), 22050);
+    const x = 15 / ((performance.now() - t0) / 1000);
+    out.textContent = `This iPad recognizes notes at ${x.toFixed(1)}× real time (${m.backend === "webgl" ? "graphics chip" : "processor"}). Following by notes would need about 3×. Please tell us this number.`;
+  } catch (err) {
+    out.textContent = `The test couldn't run: ${err.message || err}`;
+  } finally { btn.disabled = false; }
+});
+
+$("forgetLearnedBtn").addEventListener("click", async () => {
+  const key = state.key;
+  state.lesson = { version: 2, sections: sectionsOf(state.lesson).filter((s) => !s.learned) };
+  await saveLesson(key, state.lesson).catch(() => {});
+  await forgetLesson(`${key}|pending`).catch(() => {});
+  updateLessonInfo();
+  toast("Forgot what it learned from your playing. Following uses the sheet music again.", 3500);
 });
 
 teachBtn.addEventListener("click", () => {
@@ -2129,6 +2252,7 @@ function showSettings() {
   $("turnShiftText").textContent = shiftText(settings.turnShift);
   $("setTap").checked = settings.tapTurns;
   $("setHighlight").checked = settings.highlight;
+  $("setLearn").checked = settings.learn;
   $("setAwake").checked = settings.awake;
   for (const b of $("themeChoice").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.theme === settings.theme));
 }
@@ -2139,6 +2263,7 @@ $("turnShift").addEventListener("input", (e) => {
   if (mode === "follow") toast("Takes effect the next time you tap Follow", 1800);
 });
 $("setTap").addEventListener("change", (e) => { settings.tapTurns = e.target.checked; saveSettings(); });
+$("setLearn").addEventListener("change", (e) => { settings.learn = e.target.checked; saveSettings(); });
 $("setHighlight").addEventListener("change", (e) => { settings.highlight = e.target.checked; saveSettings(); if (!settings.highlight) marker.hidden = true; });
 $("setAwake").addEventListener("change", (e) => {
   settings.awake = e.target.checked;
@@ -2640,11 +2765,31 @@ async function applyRead(key) {
     openBarsAsk(key, r);
     return;
   }
+  // the bar numbers printed on the pages say how many bars each page holds: the reading's bars are checked against them
+  // (a barline the reader missed or imagined), when the numbers can be read
+  setStatus("Checking the bars against the numbers printed on your pages…");
+  const printed = await pageBarNumbers(key).catch(() => null);
+  if (state.key !== key || mode !== "idle") return;
   await forgetLesson(`${key}|read`);
-  await addScore(r.bytes, r.name, { quiet: true, readByApp: true });
+  await addScore(r.bytes, r.name, { quiet: true, readByApp: true, printedCounts: printedCounts(printed) });
   if (state.key !== key) return;
   if (scoreSectionOf()) toast(`${r.other ? "The cleaner copy is read" : "The music is read"}: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
   else toast("The reader sent back sheet music the app couldn't use. Try Teach instead.", 5000);
+}
+// bars on each page from the numbers printed on the pages: only pages whose own first number and the next page's were
+// read with certainty (a guessed number says nothing about the count). { page: bars }, or null
+function printedCounts(printed) {
+  if (!printed || printed.pages !== state.count || !printed.systems || !printed.systems.length) return null;
+  const firstOf = {};
+  for (const sys of printed.systems) if (!(sys.page in firstOf)) firstOf[sys.page] = sys;
+  const counts = {};
+  for (let p = 1; p <= state.count; p++) {
+    const a = firstOf[p], b = firstOf[p + 1];
+    if (!a || !a.sure) continue;
+    if (b && b.sure && b.start > a.start) counts[p] = b.start - a.start;
+    else if (!b && p === state.count && printed.last >= a.start) counts[p] = printed.last - a.start + 1;
+  }
+  return Object.keys(counts).length ? counts : null;
 }
 let pendingMatch = null; // the piece whose cleaner-copy reading waits for its bars to be matched to the pages
 
@@ -3295,11 +3440,25 @@ stand.addEventListener("pointerdown", (e) => {
   if (e.target.closest && e.target.closest("button, input, label, .markbar, .replaybar, .unlock, .modebar")) { down = null; return; } // controls over the music
   if (pinch || touches.size > 1) { down = null; return; } // two fingers: a pinch
   down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+  // press and hold a bar: "I'm here" (not while marking, picking a loop, or zoomed in and moving the page)
+  if ((mode === "follow" || mode === "idle") && !marks.markMode && !loopPick && scoreSectionOf()) {
+    const d = down;
+    d.hold = setTimeout(() => {
+      if (down !== d || pinch || touches.size > 1) return;
+      d.held = true;
+      holdBar(d.x, d.y);
+    }, 500);
+  }
   stand.focus({ preventScroll: true });
   keepAwake();
 });
+stand.addEventListener("pointermove", (e) => {
+  if (down && e.pointerId === down.id && down.hold && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 14) { clearTimeout(down.hold); down.hold = 0; }
+});
 stand.addEventListener("pointerup", (e) => {
   if (!down || e.pointerId !== down.id) return;
+  clearTimeout(down.hold);
+  if (down.held) { down = null; return; } // that was "I'm here", not a tap
   const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = performance.now() - down.t;
   down = null;
   if (zoom.z > 1.01 && Math.hypot(dx, dy) >= 14) return; // moving the zoomed page, not a swipe
@@ -3312,7 +3471,7 @@ stand.addEventListener("pointerup", (e) => {
     turn(e.clientX - r.left < r.width / 3 ? -1 : 1);
   }
 });
-stand.addEventListener("pointercancel", () => { down = null; });
+stand.addEventListener("pointercancel", () => { if (down) clearTimeout(down.hold); down = null; });
 
 /* ---------- Buttons ---------- */
 function backToMusic() { stand.focus({ preventScroll: true }); }
