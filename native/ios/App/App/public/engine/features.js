@@ -30,7 +30,8 @@ export const SETTINGS = {
   // voice's anywhere (about 25), and a voice's spectrum changes all the time; over the last half second
   speechCents: 20, // average distance of the strongest peaks from the grid above which it may be a voice ...
   speechStable: 0.88, // ... when the spectrum also changes this much (correlation with 40 ms before under this)
-  speechOn: 8, // frames (0.16 s) of that in a row before it counts as talking, and as many without to end it
+  speechOn: 8, // frames (0.16 s) of that in a row before it counts as talking ...
+  speechOff: 25, // ... and frames (0.5 s) without it before the talking is over (the gaps between words)
 };
 
 function hann(n) {
@@ -149,7 +150,7 @@ export class FeatureExtractor {
     // the piano's own tuning, learned while it isn't a voice (a piano tuned to A442 sits 8 cents off the grid)
     if (sounding && !voice && n) { this.spTuneX = 0.995 * this.spTuneX + 0.005 * sx / n; this.spTuneY = 0.995 * this.spTuneY + 0.005 * sy / n; }
     if (voice === this.speaking) this.spRun = 0;
-    else if (++this.spRun >= cfg.speechOn) { this.speaking = voice; this.spRun = 0; }
+    else if (++this.spRun >= (voice ? cfg.speechOn : cfg.speechOff)) { this.speaking = voice; this.spRun = 0; }
     return this.speaking;
   }
 

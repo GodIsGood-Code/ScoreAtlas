@@ -42,9 +42,10 @@ Team into it, and their local copy then conflicts with our changes when they pul
   one stretch refused for a look-alike place 0.51 vs 0.56): learning needs confident following first.
   **Speech filter** (features.js `speech()`): a piano's strongest peaks sit on the semitone grid (memo: 10 cents median),
   a voice's don't (25), and a voice's spectrum keeps changing: averaged over the last 0.5 s of sound (window restarts
-  after 1 s of quiet), deviation > 20 cents and correlation with 40 ms before < 0.88, on/off after 8 frames; the
+  after 1 s of quiet), deviation > 20 cents and correlation with 40 ms before < 0.88, on after 8 frames, off after 25
+  (the gaps between words; 8 left 2 talk jumps, 25 left 1 and scored best, 50.1%); the
   piano's own tuning is learned. `frame.speech`: the follower ignores such frames entirely (treating talk as silence
-  cost 3 points through pause logic); teach/learn skip them. Memo: page changes while talking 6/3 → 0; talking that
+  cost 3 points through pause logic); teach/learn skip them. Memo: page changes while talking 3 → 1; talking that
   reaches the follower 47% → 23%; no false alarms on any synthetic performance.
   **Longer look** (`longerLook`, `longQuery` 10 s, `longRatio` 0.85): when several places fit the last 2.5 s alike
   (copies), the one fitting the last 10 s clearly better wins. Memo 46.0% → 47.9% (with the speech filter 47.4%).
@@ -67,7 +68,8 @@ Team into it, and their local copy then conflicts with our changes when they pul
   org.audiveris.omr.sheet.Profiles.defaultQuality=Poor`): 54.2% alone, 55.3% with pencil removal (pencil alone 57.8%).
   Combining two editions (Henle ∩ Peters notes by bar alignment): 47% → 31–37%. OpenScore: no Schumann concerto
   (songs and string quartets). homr (vision transformer OMR, pip, onnxruntime): bar counts 28/31 Henle pages (with every
-  other line kept where it joins the solo and Klavier II into one part), memo 58.6% ≈ pencil-Audiveris 57.8%, but
+  other line kept where it joins the solo and Klavier II into one part), memo 59.7% (59.5% on pencil-cleaned pages) ≈
+  pencil-Audiveris 58.6%, but
   30–100 s a page on 4 busy cores (Audiveris ~20 s): over the 45 min job limit on the 2-vCPU server for 31 pages, no
   repeats/structure checked, extra Python stack. Scratchpad tools: `notes/noteeval.mjs`, `notes/multistart.mjs`,
   `notes/learneval.mjs`, `notes/speech.mjs`, `full/renum.mjs`, `homr/assemble.mjs`.
