@@ -28,8 +28,10 @@ Everything written so far for the release, and what's left. The app will launch 
 2. **Try the packaged app on the iPad** (`native/README.md`: GitHub Desktop, open `native/ios/App/App.xcodeproj`,
    pick the team, Run). Check: the microphone permission prompt, the Bluetooth pedal, Apple Pencil, pinch to zoom,
    opening PDFs and MusicXML from Files and AirDrop, Check my notes (speed on the iPad's graphics chip), Hear the
-   music, Edit pages, and that the library survives restarts.
-3. ~~Set the version to 1.0~~: done (Info.plist 1.0, build 9; Settings → About says 1.0).
+   music, Edit pages, holding a bar (I'm here), talking while following, and that the library survives restarts.
+3. ~~Set the version to 1.0~~: done (Info.plist 1.0, **build 16**; Settings → About says 1.0). Builds 9–15 were
+   numbered 1.0–1.2 before launch and renumbered 0.6.1.1–0.8.0.1; if App Store Connect already has a draft version
+   with another number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching build 16.
 4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.ipad`), paste the texts from
    `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →
@@ -46,9 +48,14 @@ Everything written so far for the release, and what's left. The app will launch 
 - Backup and restore (Settings → Backup), and sharing a setlist with its music (versions 0.4.2 and 0.5.1).
 - Wrong-note detection (0.5), trouble spots, hands separately, hear the music, page tools, stamps and text notes
   (0.5.1); pinch to zoom and kept takes (0.5.2).
-- 1.0 polish (0.5.4.2): What's new and the version tag removed, Beta label, licenses in Settings, accessibility
+- Launch polish (0.5.4.2): What's new and the version tag removed, Beta label, licenses in Settings, accessibility
   fixes, the sample's sheet music fixed (its bar boxes were wrong), speed check, final texts and screenshots.
 - Read the music for me (0.6): the reading server (`server/`, Audiveris 5.9.0 in Docker, Caddy HTTPS, setup and
   self-updating scripts), the app side (`reader.js`: permission card, progress in the Piece panel and library, sheet
   music added when ready, carries on after a restart), the website (`site/`), privacy/support/terms/open-source
   pages, app ID `com.atlas619.scoreatlas.ipad`.
+- Readings of hard scans and printed bar numbers (0.6.2): the server straightens curved pages and evens out the ink
+  before reading; the app reads the bar numbers printed on the pianist's pages; pages turn during rests at a page's end.
+- Following (0.7–0.8): Learn from my playing, talking ignored, I'm here (hold a bar), picking up where you left off,
+  run-throughs, misread notes corrected from your playing (strictly); pencil marks taken out before reading.
+- 1.0 (this upload): calibration (tried in 0.8) removed, and every document checked against the app.

@@ -11,7 +11,7 @@ export const SYNTH_SETTINGS = {
 };
 
 // notes: [{ midi, t0, t1 }] in seconds. Returns mono samples at `sampleRate`.
-// voice (optional, engine/fingerprint.js): the pianist's own piano: { amps: Float32Array(88 * partials), partials },
+// voice (optional; from the calibration tried in 0.8): the pianist's own piano: { amps: Float32Array(88 * partials), partials },
 // each key's overtone strengths, used in place of the textbook 1/h shape.
 export function synthesize(notes, sampleRate = 22050, cfg = SYNTH_SETTINGS, voice = null) {
   // the melody: the highest note among those starting together

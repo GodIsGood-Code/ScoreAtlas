@@ -12,7 +12,7 @@ import { writtenNotes } from "./notes.js";
 export const SCORE_SETTINGS = {
   sampleRate: 22050,
   leadBeats: 1, // turn the page this many beats before the new page starts (on top of the follower's own lead)
-  // optional: pedal ("bar": notes held to the end of their bar), voice (a calibration, fingerprint.js), trust (doubtful
+  // optional: pedal ("bar": notes held to the end of their bar), voice (overtone strengths per key; from the calibration tried in 0.8), trust (doubtful
   // bars count less: barTrust; tried, not used: 58.6% → 53.4% on the owner's memo), ring (seconds), withNotes
 };
 

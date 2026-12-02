@@ -22,7 +22,7 @@ export const FOLLOW_SETTINGS = {
   silenceCost: 0.9, // cost of sound in one and silence in the other
   onsetWeight: 0.3, // how much "which notes were just struck" counts, versus "which notes sound"
   // ... and where the music was learned from sheet music: a real (pedaled) piano's onsets match the synthesized
-  // ones poorly, so they count less there (the Schumann memo, after 1.0.1: fit 0.61 → 0.57 of the background at
+  // ones poorly, so they count less there (the Schumann memo, after 0.6.2: fit 0.61 → 0.57 of the background at
   // 0.1; taught lessons keep 0.3, lowering it there too made practice finding worse)
   scoreOnsetWeight: 0.1,
   anticipation: 0.3, // seconds: turn this much before the moment the page was turned in the lesson
@@ -273,7 +273,7 @@ export class Follower {
   // a move to `pick` that leaves the pianist's page: allowed only when strong and well ahead of the best there
   leavesAnchor(pick, row, background) {
     // Before anything has been heard on the page the pianist started from (or turned to), the page next to it is
-    // only taken when it fits clearly better than the best place on that page itself (the Schumann test, 1.0.1:
+    // only taken when it fits clearly better than the best place on that page itself (the Schumann test, 0.6.2:
     // starting on page 3, the first lookup took a look-alike bar on page 4, 0.47 against 0.50, for 7 s)
     const a = this.anchor;
     if (a && !a.seen && (this.clock || 0) < a.until && Math.abs(this.pageAt[pick.frame] - a.page) === 1) {

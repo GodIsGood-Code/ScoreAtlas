@@ -9,7 +9,8 @@ language; the owner tests on their iPad and reports back.
 
 0.1 was the very first version. Each release adds, by its biggest change: **0.1** for a big change (like Teach, or
 following straight from the sheet music), **0.0.1** for a smaller addition (like the metronome), **0.0.0.1** for bug fixes
-and UI remaps. The App Store launch is **1.0**. Shown in Settings → About (the top bar's tag and "What's new" were removed for 1.0); the iPad
+and UI remaps. The App Store launch is **1.0** (owner, 2026-12-02: the numbers that had jumped to 1.0–1.2.0.1 before
+the app was on the store were renumbered as 0.6.1.1–0.8.0.1, and what's uploaded is 1.0). Shown in Settings → About (the top bar's tag and "What's new" were removed for 1.0); the iPad
 app's version is set in `native/ios/App/App/Info.plist` (`CFBundleShortVersionString`, and `CFBundleVersion`, the build
 number: raise it for every upload; App Store versions allow at most three numbers, so a fix-only 0.x.y.z release keeps
 the iPad app at 0.x.y with a higher build number). Never edit `project.pbxproj` for versions: Xcode writes the owner's
@@ -17,11 +18,24 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · 1.0.1 (printed bar numbers, curved scans, rest turns) · 1.1 (Learn from my playing, speech filter, I'm here, pencil removal) · 1.2 (calibration, sound translation, run-throughs, misread notes corrected, pedal option) · **1.2.0.1** (translation and pedal off, calibration hidden: the 1.2 gains didn't hold up; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · **1.0** (App Store launch: calibration removed, coherence check; iPad build 16; current). The "Test N" entries below are those releases.
 
 ## Status
 
-- **1.2.0.1 (corrections, iPad 1.2 build 15):** the owner asked for an automatic pedal-style choice and option 4 (faster
+- **1.0 (App Store launch, iPad 1.0 build 16, 2026-12-02):** the owner chose this version for the upload: version back to
+  1.0 and the earlier pre-launch numbers renumbered (1.0 → 0.6.1.1, 1.0.1 → 0.6.2, 1.1 → 0.7, 1.2 → 0.8, 1.2.0.1 →
+  0.8.0.1). **Calibration removed** (owner's decision): Settings group, card, flow, `engine/fingerprint.js`,
+  `tests/calibrate.cjs`, the exercise; `pt-calibration` cleared at start; a piece whose sheet music carries a `voiceTag`
+  is made again with the standard sound when opened (relayout). Coherence check: README, store listing (new following
+  features; description 3973/4000; privacy answers also cover the bar-number pictures), release checklist (build 16;
+  if App Store Connect has a draft version numbered 1.0.1/1.1/1.2, renumber it 1.0), website (following bullets, bar-number
+  pictures), privacy (December 2026: what's learned from playing, last place), support (hold a bar, Learn from my
+  playing), offline note web-only, sw.js cache v12 (`engine/notes.js` must stay in its list: scorelesson.js imports it;
+  leaving it out stopped the iPad app from starting in native-sim), native rebuilt. All suites pass (engine 24/24,
+  practice 44/45 31/32 0 stray, sections 14/14, rondo 42/42, score-eval 34, learn-eval 12, units, run-tests, native-sim,
+  im-here, phasec, score-follow, test16, test17, reader-app, barnumbers-app, loop-turn, long-text, a11y); screenshots
+  regenerated and unchanged, originals kept; server version 8 and all site pages up.
+- **0.8.0.1 (corrections, build 15; was called 1.2.0.1):** the owner asked for an automatic pedal-style choice and option 4 (faster
   learning) if it truly helps. Checking more carefully showed that **one half of the memo is not a reliable test**
   (281–434 moments: about ±7 points by chance): pedal-by-the-bar was +7.8 on the second half but 57.5% vs 58.6% on the
   whole memo; doubtful bars +6.7 → −5.2 whole; calibration learned on the second half and tested on the first 61.5% →
@@ -32,11 +46,11 @@ Team into it, and their local copy then conflicts with our changes when they pul
   real scale recording on the owner's piano is tested: what was learned from busy concerto playing may differ from a
   clean scale. **Calibration exercise**: `samples/calibration.pdf` (`tools/make_calibration.py` → MusicXML + Verovio SVG,
   `tools/make_calibration_pdf.cjs`): chromatic scale E2–C6 at quarter = 60, then four chords with the pedal. **Owner's
-  decision (2026-12-02): no calibration** (it would mislead the app on another piano or in another room): stays hidden,
-  no intro step, no scale test; don't bring it back unless the owner asks. Option 4 not built: learning never fired on the memo, so its effect can't be measured without
+  decision (2026-12-02): no calibration** (it would mislead the app on another piano or in another room): removed in 1.0
+  (UI, flow, `engine/fingerprint.js`, its test and exercise), no intro step; don't bring it back unless the owner asks. Option 4 not built: learning never fired on the memo, so its effect can't be measured without
   two separate recordings of the same passages. **Rule from now on: judge by the whole memo, or by both halves swapped,
   never by one half.** Run-through mode (fumble test, memo unchanged at 30 s) and strict corrections stay.
-- **1.2 (the owner's second big run, build 14):** asked (iPad note speed 11.7x): following by notes with an automatic
+- **0.8 (the owner's second big run, build 14; was called 1.2):** asked (iPad note speed 11.7x): following by notes with an automatic
   per-device choice, a piano fingerprint ("calibration"), sound translation, expecting the tempo in run-throughs only,
   trusting doubtful bars less, pedal as you pedal, and correcting misread notes from playing strictly (same deviation
   in several run-throughs on several days). Measured with `notes/msnotes.mjs` (scratchpad; memo multistart, 16 × 90 s,
@@ -77,7 +91,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   automatic method choice is needed (sound everywhere). Doubtful bars counting less (`barTrust`, follower `trust`,
   search `trust`; 181 of 545 Henle bars by length): whole memo 58.6% → 53.4% (the second half's +6 was chance); EOA and
   synthetic unchanged; plumbing kept, off.
-- **1.1 (the owner's big run, build 13):** the owner asked to try note listening, six reading ideas, Learn from my playing
+- **0.7 (the owner's big run, build 13; was called 1.1):** the owner asked to try note listening, six reading ideas, Learn from my playing
   (guards against the wrong place and mistakes "really really good"), a speech filter, an "I'm here" tap, rhythm,
   picking up where they left off; implement only what measures better. Measured on the Schumann memo by
   `multistart` (follow from 16 starting points, 90 s each, right bars ±2 against the note-transcription truth; one
@@ -129,7 +143,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   30–100 s a page on 4 busy cores (Audiveris ~20 s): over the 45 min job limit on the 2-vCPU server for 31 pages, no
   repeats/structure checked, extra Python stack. Scratchpad tools: `notes/noteeval.mjs`, `notes/multistart.mjs`,
   `notes/learneval.mjs`, `notes/speech.mjs`, `full/renum.mjs`, `homr/assemble.mjs`.
-- **1.0.1 (the Schumann test, build 11):** the owner read their Henle two-piano Schumann concerto (31 pages, scanned from
+- **0.6.2 (the Schumann test, build 11; was called 1.0.1):** the owner read their Henle two-piano Schumann concerto (31 pages, scanned from
   a bound book: curved staff lines, pencil markings, four staves a line) from a cleaner copy (Edition Peters solo edition,
   21 pages, tutti printed in the piano staves, no bar numbers); memo of a practice session (files only in the scratchpad).
   Their points: the bar estimates in "Match the bars" were off (wanted the app to read the bar numbers), following jumped
@@ -179,12 +193,12 @@ Team into it, and their local copy then conflicts with our changes when they pul
   Also: the setlist chip shows " · 2/5" again (phasec), `layoutOnPage` gives each box's bar number and rest flag. Tests:
   `tests/barnumbers-unit.js`, `tests/barnumbers-app.cjs` (Warm-ups read in the browser through a local reader, Read
   them from my pages), reader-app (the card fills from the scan's numbers, within 2 bars), reader-server (numbers).
-  Privacy, support and open-source pages and the About line mention the corner pictures. Version 1.0.1, iPad build 11.
+  Privacy, support and open-source pages and the About line mention the corner pictures. Version 0.6.2 (then called 1.0.1), iPad build 11.
   **Reading disclaimer** (owner, before the App Store upload): a quiet `.caveat` box (info icon, `--well` background)
   "Reading isn't perfect yet … We're working on making it better" in the Read the music card and in the Piece panel
   (`#readCaveat`) for sheet music the reader made (`readByApp` on the section, kept when the same file is added again),
   plus a line in Help → When the music can't be read.
-- **1.0, build 10 (long names):** the owner's long piece title ("Ethan Piano Concerto-Konzert I") with "Reading the
+- **0.6.1.1, build 10 (long names; was called 1.0):** the owner's long piece title ("Ethan Piano Concerto-Konzert I") with "Reading the
   cleaner copy: page 1 of 21…" ran into Rename/Remove in the library (the actions were pulled up with a negative
   margin). Library cards now keep room for the actions under the words (`.lib-open` padding-bottom, actions absolute
   at the bottom), names and statuses are clamped to three lines (full text in `title`), Rename hides while "Tap again
@@ -193,11 +207,11 @@ Team into it, and their local copy then conflicts with our changes when they pul
   narrow screens the menus sit under the top bar across the screen (`--rail-bottom`, set from the rail's size).
   `tests/long-text.cjs` opens 25 screens with very long names and messages at iPad portrait, landscape, iPad mini and
   phone sizes and fails on text overlapping text or buttons, cut off without an ellipsis, spilling out of its box or
-  off the screen. Still version 1.0 (not yet uploaded when fixed); iPad build 10.
-- **1.0 (App Store launch, 2026-11-29):** the owner tests 0.6.1 and submits today (following will keep improving in
-  later releases). Version 1.0 in Settings → About and Info.plist (build 9). Checked live first: reader version 4,
+  off the screen. iPad build 10.
+- **0.6.1.1 (planned launch, 2026-11-29; was called 1.0):** the owner tested 0.6.1 and meant to submit it (builds were
+  uploaded to App Store Connect, none released; the launch is the 1.0 above). Build 9. Checked live first: reader version 4,
   Count on Me read through api.atlas619.com in 192 s (6 pages, the Audiveris patch works), site and support guide up.
-  Coherence pass: README (1.0, reading/cleaner copy, no Mac helper, privacy and server links), store description
+  Coherence pass: README (version, reading/cleaner copy, no Mac helper, privacy and server links), store description
   (cleaner copy line; 3895 characters), release checklist (account and 1.0 done, 10 screenshots, after approval swap
   the website's "Coming soon to the App Store" for the App Store link). A daily scheduled task ("ScoreAtlas daily maintenance", 09:47 UTC,
   a fresh session each day) checks feedback (App Store reviews via the iTunes lookup/RSS for `com.atlas619.scoreatlas.ipad`,
@@ -622,7 +636,7 @@ Steps are numbered across phases, in order. Work through them in that order unle
     features).
 15. **Release prep:** polish, App Store packaging (for example Capacitor), a look at competing apps, pricing.
 
-### Better readings of hard scans (worked on after 1.0.1; app build 12, reader VERSION 7)
+### Better readings of hard scans (worked on after 0.6.2, in 0.6.2's build 12; reader VERSION 7)
 
 - **Pages cleaned before Audiveris** (`server/clean.mjs`, on by default, `CLEAN=0` off): `pdftoppm -r 300 -gray`, the
   curve measured on a 1100-px copy with the app's `straighten` (`server/layout.js` is a copy of `engine/layout.js`;
@@ -678,7 +692,7 @@ for signing) couldn't register it. The owner changed it in Xcode's Signing tab; 
 still says the old one: don't edit it (the owner's local copy has their changes; see Versions). Capacitor configs,
 release docs and the daily maintenance task use the new ID; the document type `com.atlas619.scoreatlas.bundle` stays.
 
-### Done after 1.0.1 (see "Better readings of hard scans" above): better readings of hard scans
+### Done after 0.6.2 (see "Better readings of hard scans" above): better readings of hard scans
 
 Owner agreed (after seeing Audiveris's reading of the Schumann engraved back into a PDF: "pretty off"). In order:
 1. **Clean pages before Audiveris** (server): straighten curved scans (reuse `straighten()` from engine/layout.js),
@@ -753,7 +767,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     system's count chosen by dynamic programming over barline clarity plus a share-by-width prior.
   - `hearing.js`: the "Hearing" note display.
   - `trouble.js`: `troubleSpots(sessions, count)` and `troubleText` (see Test 16).
-  - `learn.js`: Learn from my playing (see 1.1). `fingerprint.js`, `translate.js`, `autocorrect.js`, `notes.js`: see 1.2.
+  - `learn.js`: Learn from my playing (see 0.7). `translate.js` (off), `autocorrect.js`, `notes.js` (tests only): see 0.8.
   - `notecheck.js`: wrong-note detection. `expectedNotes(bars, measures)` times the written notes from the bar entry
     times; `checkNotes(expected, heard)`: written and heard chords lined up by dynamic programming (`alignTimes`, so
     rubato inside a bar doesn't count as missing), then a written note is fine if heard at its pitch within 0.15 s (or
@@ -772,11 +786,11 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - `store.js`: IndexedDB on the device: lessons keyed by PDF fingerprint plus page count (also `<key>|marks`,
   `<key>|practice`), the last opened PDF, the library and setlists.
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
-  `sw.js`: offline (cache `page-turner-v2`). `pages.js`: Edit pages. `importer.js`: pairing added files.
+  `sw.js`: offline (cache `page-turner-v12`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
-- `reader.js`: Read the music for me (see 0.6), `readNumbers` (1.0.1). `server/`: the reading server. `site/`: the website atlas619.com.
-- `engine/barnumbers.js`: printed bar numbers from OCR and barline counts, and the bar map between editions (see 1.0.1).
+- `reader.js`: Read the music for me (see 0.6), `readNumbers` (0.6.2). `server/`: the reading server. `site/`: the website atlas619.com.
+- `engine/barnumbers.js`: printed bar numbers from OCR and barline counts, and the bar map between editions (see 0.6.2).
 - `native/`: the iPad app (Capacitor 8; see Test 17 and `native/README.md`). Rebuild it (`cd native && npm install &&
   npm run build`) and commit `native/ios/App/App/public/` whenever the web app changes before an App Store upload.
 - `vendor/fonts/`: the app's typefaces (Atkinson Hyperlegible 400/700, Fraunces 600, IBM Plex Mono 500). OFL.
@@ -817,8 +831,8 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     (overlaps, cut-off text, text off the screen); run it after any UI change. Screenshots in tests/output/long-text/.
   - `node tests/barnumbers-unit.js` and `NODE_PATH="$(npm root -g)" node tests/barnumbers-app.cjs`: printed bar numbers
     (the solver on made-up OCR; the Warm-ups read in the browser through a local reader with Tesseract installed).
-  - `node tests/run2-unit.js`, `node tests/autocorrect-eval.js` (needs the performances' *.bp.json) and
-    `NODE_PATH="$(npm root -g)" node tests/calibrate.cjs`: translation, strict corrections, calibration (see 1.2).
+  - `node tests/run2-unit.js` and `node tests/autocorrect-eval.js` (needs the performances' *.bp.json): translation and
+    strict corrections (see 0.8).
     `NOTES=1 node tests/engine-eval.js …` (and practice/sections): following by notes (needs *.bpraw.json).
   - `node tests/learn-eval.js`: Learn from my playing on the A A B A performances (needs score-eval's files).
   - `NODE_PATH="$(npm root -g)" node tests/im-here.cjs`: I'm here, the last place kept, the speed test, the setting.

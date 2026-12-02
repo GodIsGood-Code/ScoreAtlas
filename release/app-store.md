@@ -1,7 +1,7 @@
 # ScoreAtlas: App Store listing for 1.0 (final, ready to paste)
 
-Everything App Store Connect asks for, written and checked against Apple's length limits (checked again for 1.0:
-subtitle 29/30, promotional text 165/170, description under 4,000, keywords 94/100). The screenshots are in
+Everything App Store Connect asks for, written and checked against Apple's length limits (checked again for 1.0 on 2026-12-02:
+subtitle 29/30, promotional text 152/170, description 3973/4,000, keywords 94/100). The screenshots are in
 `release/screenshots/` (see the end). Change anything you like.
 
 ## Basics
@@ -36,6 +36,7 @@ FOLLOWS YOUR PLAYING, NOT A METRONOME
 • Practice the way you really practice: start anywhere, repeat a passage, go back a few bars, skip ahead. It finds you again in about a second.
 • Repeats, first and second endings, D.C., D.S., coda and Fine are followed in the order you play them.
 • Playing something that isn't in the piece, like warming up, doesn't move the page.
+• It learns from your own playing and ignores talking. If it ever loses you, hold your finger on the bar you're at.
 
 IT READS YOUR MUSIC FOR YOU
 • Add a PDF (scans and phone photos of music work) and tap Read the music. In a minute or two ScoreAtlas knows every note and bar, and can follow you. Keep practicing meanwhile.
@@ -54,7 +55,7 @@ PRACTICE TOOLS
 • A metronome with any time signature, subdivisions, tap tempo and a tempo ladder.
 
 EVERYTHING A MUSIC STAND NEEDS
-• Library: every PDF you open is kept, with a picture of its first page. Scans and phone photos of music work.
+• Library: every PDF you open is kept, with a picture of its first page.
 • Setlists: line up pieces for a service, lesson or concert; at the end of a piece, the next one opens.
 • Apple Pencil: pens in any color and size, highlighters, text notes, fingerings and over 40 stamps for dynamics, accents, ornaments, fermatas, breath and pedal marks. Drag any marking to a new place, and pinch to zoom in to write small. Markings stay with the piece.
 • Edit pages: take out blank pages, reorder, turn sideways scans, or add pages from another PDF.
@@ -85,14 +86,16 @@ ScoreAtlas listens to your playing so it can follow along in the music and turn 
 
 ## App Privacy questionnaire ("nutrition label")
 
-Since 0.6 the app sends one thing off the iPad: a PDF the pianist asks it to read (Read the music for me), to
-ScoreAtlas's own reader at api.atlas619.com. It's deleted once read (the sheet music once fetched; leftovers within an
+The app sends only sheet music off the iPad: a PDF the pianist asks it to read (Read the music for me), and, to match
+the bars of another edition to their pages, small pictures of the printed bar numbers, to ScoreAtlas's own reader at
+api.atlas619.com. It's deleted once read (the sheet music once fetched; leftovers within an
 hour), with no account, name or contact details. Apple counts data as "collected" when it can be accessed longer than
 needed to handle the request in real time. A reading takes a minute or two and waits up to an hour for the app, so
 the safe, honest answer is to declare it:
 
 - Do you or your third-party partners collect data from this app? **Yes.**
-- Data type: **User Content → Other User Content** (the PDF of sheet music). Nothing else.
+- Data type: **User Content → Other User Content** (the PDF of sheet music, and, when matching an edition to the
+  pianist's own pages, small pictures of where each line's bar number is printed). Nothing else.
 - Used for: **App Functionality** only.
 - Linked to the user's identity? **No.** Used for tracking? **No.**
 

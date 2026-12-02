@@ -295,11 +295,6 @@
         <label class="switch"><input id="setLearn" type="checkbox"><span><b>Learn from my playing</b><small>Passages you play smoothly twice, at a place the sheet music confirms, are kept, so following matches your own piano there</small></span></label>
         <label class="switch"><input id="setAwake" type="checkbox"><span><b>Keep the screen on</b><small>So the iPad doesn't dim while you play</small></span></label>
       </section>
-      <section class="group" id="calibGroup" hidden>
-        <h3>Your piano</h3>
-        <p class="note" id="calibText">Calibrate ScoreAtlas to your piano: you play a slow scale and a few chords (about a minute), and it learns how your piano sounds through this iPad's microphone in your room. Following from sheet music then listens for that sound.</p>
-        <div class="actions"><button id="calibBtn" class="btn small" type="button">Calibrate to my piano</button><button id="calibUndo" class="btn small quiet" type="button" hidden>Forget the calibration</button></div>
-      </section>
       <section class="group">
         <h3>Appearance</h3>
         <div class="segmented" role="group" aria-label="Appearance" id="themeChoice">
@@ -317,7 +312,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 1.2.0.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 1.0 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -454,18 +449,6 @@
       <div class="actions"><button id="helpTour" class="btn small" type="button">Show the welcome tour</button></div>
     </aside>
 
-    <div class="tour" id="calibCard" hidden role="dialog" aria-modal="true" aria-labelledby="calibTitle">
-      <div class="tour-card read-ask calib">
-      <h2 id="calibTitle">Calibrate to my piano</h2>
-      <ol class="calib-steps">
-        <li>Sit at the piano as you do to practice, with the iPad where it usually is.</li>
-        <li>Tap <b>Start</b>, then play a <b>slow chromatic scale</b> (every key, white and black) from the lowest note you use to the highest, about one note a second, each held.</li>
-        <li>Then play a few chords with the pedal, the way you usually play, and tap <b>Done</b>.</li>
-      </ol>
-      <p class="note" id="calibStatus" role="status">About a minute. Nothing is recorded or sent anywhere: only what ScoreAtlas learns about the sound is kept, on this iPad.</p>
-      <div class="actions"><button id="calibCancel" class="btn" type="button">Cancel</button><button id="calibStart" class="btn primary" type="button">Start</button></div>
-      </div>
-    </div>
     <div class="tour" id="readAsk" hidden role="dialog" aria-modal="true" aria-labelledby="readAskTitle">
       <div class="tour-card read-ask">
         <h2 id="readAskTitle">Read the music?</h2>
@@ -580,7 +563,7 @@
         <button id="cardSettings" class="btn small" type="button">Settings</button>
         <button id="cardHelp" class="btn small" type="button">Help</button>
       </div>
-      <p class="offline-note" id="offlineNote" hidden>✓ Saved on this iPad: works without Wi-Fi. For an app icon: Share, then Add to Home Screen.</p>
+      <p class="offline-note web-only" id="offlineNote" hidden>✓ Saved on this iPad: works without Wi-Fi. For an app icon: Share, then Add to Home Screen.</p>
     </aside>
   </div>
 </body>

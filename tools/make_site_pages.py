@@ -7,7 +7,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "site")
 EMAIL = "heart.of.Eitanium@gmail.com"  # published at the owner's request
-UPDATED = "November 2026"
+UPDATED = "December 2026"
 
 def site_page(title, desc, body, eyebrow="ScoreAtlas"):
     return f"""<!doctype html>
@@ -77,9 +77,10 @@ are read. No account, no ads, no tracking.</p>
 <p>ScoreAtlas stores the following only on your device, in the app's own storage:</p>
 <ul>
 <li>the PDFs you open (your library) and your setlists;</li>
-<li>sheet music (MusicXML), whether you added it or ScoreAtlas read it for you, and what the app learns when you teach it a piece;</li>
+<li>sheet music (MusicXML), whether you added it or ScoreAtlas read it for you, and what the app learns when you teach it a piece
+or from your playing (a description of how passages sounded, not a recording), including notes it corrected from your playing;</li>
 <li>your Apple Pencil markings;</li>
-<li>summaries of your practice sessions (which bars you played, tempo, hesitations, notes checked);</li>
+<li>summaries of your practice sessions (which bars you played, tempo, hesitations, notes checked) and where you last stopped;</li>
 <li>recordings you chose to keep (Keep this take);</li>
 <li>your settings.</li>
 </ul>
@@ -157,9 +158,11 @@ editions of most classical pieces). Your own pages and markings stay on screen; 
 If its pages are laid out differently, the app reads the bar numbers printed on your pages to match the bars to them, and
 shows each page's corner so you can check. Or add a MusicXML file, or Teach the piece: play it once while turning the pages yourself.</p></details>
 <details><summary>Follow gets lost in some places.</summary>
-<p>The reader can misread a few bars on a difficult scan. A cleaner copy (Piece → Sheet music options → Read the notes
-again from a cleaner copy) usually helps; Teach is the backup for pieces that won't read well. Settings → Turn pages
-earlier or later adjusts the timing.</p></details>
+<p>The reader can misread a few bars on a difficult scan. If it loses you, press and hold the bar you're playing for half
+a second and it carries on from there; turning to the page you're on yourself also helps. A cleaner copy (Piece → Sheet
+music options → Read the notes again from a cleaner copy) usually helps; Teach is the backup for pieces that won't read
+well. With Learn from my playing on (Settings), passages you play smoothly twice are kept, so following gets better where
+you practice. Settings → Turn pages earlier or later adjusts the timing.</p></details>
 <details><summary>The app doesn't turn pages when I play.</summary>
 <p>Each piece needs its sheet music (read by ScoreAtlas, or a MusicXML file you add) or one taught playthrough. Tap Piece to
 see which it has. Then tap Follow and play.</p></details>

@@ -29,7 +29,6 @@ import { Recorder } from "./engine/recorder.js";
 import { candidates as learnCandidates, learn, barsOf } from "./engine/learn.js";
 import { addPairs, translationFrom, applyTranslation } from "./engine/translate.js";
 import { addEvidence, corrections, applyCorrections } from "./engine/autocorrect.js";
-import { learnTemplates, voiceFrom } from "./engine/fingerprint.js";
 import { FeatureExtractor, SETTINGS as FX_SETTINGS } from "./engine/features.js";
 
 // the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
@@ -606,101 +605,16 @@ async function startFollow() {
   }
 }
 
-// Calibrate to my piano (engine/fingerprint.js): about a minute of a slow chromatic scale and some chords; the note
-// recognizer says which keys sound when, the listening engine how each pitch's energy comes out, and from both each
-// key's tone (overtone shape) is learned. Kept per device in localStorage `pt-calibration`; sheet music is made to sound
-// like it (each piece when it's next opened, see relayout). On the owner's memo: 52.7% → 55.2% of moments on the right
-// bars, 59.4% with the sound translation.
-// Hidden (1.2.0.1) until a real calibration recording shows it helps: learned from the memo it hurt (whole memo 58.6% →
-// 47–54%). `pt-calibrate-test` in localStorage shows it (tests, and the owner's trial).
-const CALIBRATION_SHOWN = (() => { try { return localStorage.getItem("pt-calibrate-test") === "1"; } catch { return false; } })();
-function loadCalibration() {
-  if (!CALIBRATION_SHOWN) return null;
-  try { const c = JSON.parse(localStorage.getItem("pt-calibration") || "null"); return c && c.amps ? { date: c.date, voice: { amps: Float32Array.from(c.amps), partials: c.partials } } : null; } catch { return null; }
-}
-let calib = null; // { chunks, rate } while recording
-function showCalibration() {
-  $("calibGroup").hidden = !CALIBRATION_SHOWN;
-  const c = loadCalibration();
-  $("calibUndo").hidden = !c;
-  $("calibBtn").textContent = c ? "Calibrate again" : "Calibrate to my piano";
-  $("calibText").textContent = c
-    ? `Calibrated to your piano on ${new Date(c.date).toLocaleDateString()}. Following from sheet music listens for its sound. Calibrate again after moving the iPad to another piano or room.`
-    : "Calibrate ScoreAtlas to your piano: you play a slow scale and a few chords (about a minute), and it learns how your piano sounds through this iPad's microphone in your room. Following from sheet music then listens for that sound.";
-}
-$("calibBtn").addEventListener("click", () => {
-  if (mode !== "idle") { toast("Stop following first", 2000); return; }
-  $("calibStatus").textContent = "About a minute. Nothing is recorded or sent anywhere: only what ScoreAtlas learns about the sound is kept, on this iPad.";
-  $("calibStart").textContent = "Start";
-  $("calibStart").disabled = false;
-  $("calibCard").hidden = false;
-});
-$("calibUndo").addEventListener("click", () => {
-  try { localStorage.removeItem("pt-calibration"); localStorage.removeItem("pt-translate"); } catch {}
-  showCalibration();
-  relayout(state.key);
-  toast("Forgot the calibration: the standard piano sound again", 2500);
-});
-$("calibCancel").addEventListener("click", () => {
-  if (calib) { mic.onSamples = calib.prev; calib = null; mic.stop(); }
-  $("calibCard").hidden = true;
-});
-$("calibStart").addEventListener("click", async () => {
-  const btn = $("calibStart"), say = (t) => { $("calibStatus").textContent = t; };
-  if (!calib) {
-    // start listening (inside the tap: the iPad only lets the microphone start from one)
-    const started = mic.start();
-    calib = { chunks: [], rate: 0, prev: mic.onSamples };
-    mic.onSamples = (samples, rate) => { if (calib) { calib.rate = rate; calib.chunks.push(Float32Array.from(samples)); } };
-    try { await started; } catch (err) { calib = null; $("calibCard").hidden = true; showMicProblem(err); return; }
-    btn.textContent = "Done";
-    say("Listening… play the slow chromatic scale, then a few chords with the pedal, and tap Done.");
-    return;
-  }
-  // done: learn from what was heard
-  const { chunks, rate, prev } = calib;
-  calib = null;
-  mic.onSamples = prev;
-  mic.stop();
-  btn.disabled = true;
-  const n = chunks.reduce((a, c) => a + c.length, 0);
-  if (!rate || n < rate * 20) { say("That was too short: play the whole scale slowly (about a minute), then tap Done."); btn.disabled = false; btn.textContent = "Start"; return; }
-  const audio = new Float32Array(n);
-  let at = 0;
-  for (const c of chunks) { audio.set(c, at); at += c.length; }
-  try {
-    say("Learning your piano's sound…");
-    const { hearFrames } = await import("./pitch.js");
-    const heard = await hearFrames(audio, rate);
-    const energies = [];
-    const fx = new FeatureExtractor(rate, (f) => energies.push(f), { ...FX_SETTINGS, keepEnergy: true });
-    for (let i = 0; i < audio.length; i += 2048) fx.push(audio.subarray(i, i + 2048));
-    const E = [], A = [];
-    for (const f of energies) {
-      if (!f.energy || !f.sounding || f.speech) continue;
-      const k = Math.round((f.time - 0.04) * heard.rate);
-      if (heard.frames[k]) { E.push(f.energy); A.push(heard.frames[k]); }
-    }
-    const voice = voiceFrom(learnTemplates(E, A, { maxKeys: 3 }), { shape: true });
-    if (voice.learnedKeys < 24) { say(`Only ${voice.learnedKeys} keys were heard clearly: play the scale again, more slowly, each note held a moment.`); btn.disabled = false; btn.textContent = "Start"; return; }
-    localStorage.setItem("pt-calibration", JSON.stringify({ date: Date.now(), amps: Array.from(voice.amps), partials: voice.partials, keys: voice.learnedKeys }));
-    localStorage.removeItem("pt-translate"); // learned against the old sound: starts afresh
-    $("calibCard").hidden = true;
-    showCalibration();
-    toast(`Calibrated to your piano (${voice.learnedKeys} keys heard). Each piece is made to sound like it when you open it.`, 4500);
-    relayout(state.key);
-  } catch (err) {
-    say(`The calibration couldn't finish: ${err.message || err}`);
-    btn.disabled = false;
-    btn.textContent = "Start";
-  }
-});
+// Calibrate to my piano was tried in 0.8 and removed before 1.0 (owner: it would mislead the app on another piano or in
+// another room). Leftovers from a device that tried it are cleared; pieces whose sheet music was made with it (voiceTag)
+// are made again with the standard sound when opened (relayout).
+try { localStorage.removeItem("pt-calibration"); localStorage.removeItem("pt-calibrate-test"); } catch {}
 
 // Sound translation (engine/translate.js): kept per device in localStorage `pt-translate` (sums over the moments where
 // following from sheet music was sure); applied to sheet-music sections when Follow starts (with Learn from my playing on)
 let followRef = null;
 function loadTranslation() { try { return JSON.parse(localStorage.getItem("pt-translate") || "null"); } catch { return null; } }
-// (off since 1.2.0.1: swapping the memo's halves, learning on one and testing on the other, it went 61.5% → 58.5% one
+// (off since 0.8.0.1: swapping the memo's halves, learning on one and testing on the other, it went 61.5% → 58.5% one
 // way after +3 the other: no reliable gain)
 const TRANSLATE_ON = false;
 function translated(lesson) {
@@ -1942,9 +1856,7 @@ async function addScore(bytes, name, options = {}) {
     }
     setStatus("Learning how the music sounds…");
     await breathe();
-    const cal = loadCalibration();
-    const section = scoreSection(score, { ...SCORE_SETTINGS, ...(cal ? { voice: cal.voice } : {}) });
-    section.voiceTag = cal ? cal.date : 0; // which calibration the sound of the sheet music was made with
+    const section = scoreSection(score, SCORE_SETTINGS);
     Object.assign(section, {
       layout, rests, measures: score.measures.length, pages: score.pages, name,
       order: Int16Array.from(playOrder(score)), // played-order index -> measure, for the highlight
@@ -2392,7 +2304,6 @@ function showSettings() {
   $("setTap").checked = settings.tapTurns;
   $("setHighlight").checked = settings.highlight;
   $("setLearn").checked = settings.learn;
-  showCalibration();
   $("setAwake").checked = settings.awake;
   for (const b of $("themeChoice").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.theme === settings.theme));
 }
@@ -3720,11 +3631,10 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // How the bar boxes are found on the pages. Raise it when that improves: a piece whose boxes were found by an older
 // version gets them found again (with its sheet music and options) the next time it's opened.
 // 2 (0.6.0.3): hole punches and stamps in the margin, tilted scans, staves grouped by the line joining them.
-const LAYOUT_VERSION = 3; // 3 (1.0.1): curved scans straightened, systems by their joining line, rest bars, printed bar numbers
+const LAYOUT_VERSION = 3; // 3 (0.6.2): curved scans straightened, systems by their joining line, rest bars, printed bar numbers
 async function relayout(key) {
   const sec = scoreSectionOf();
-  const cal = loadCalibration(), calTag = cal ? cal.date : 0;
-  const recal = sec && sec.scoreFile && (sec.voiceTag || 0) !== calTag; // calibrated (or forgotten) since: make its sound again
+  const recal = !!(sec && sec.scoreFile && sec.voiceTag); // made with a calibration (tried in 0.8): the standard sound again
   if (!sec || !sec.scoreFile || ((sec.layoutVersion || 1) >= LAYOUT_VERSION && !recal) || mode !== "idle" || state.key !== key) return;
   if (sec.name === "warm-ups.musicxml" && !recal) return; // the sample is fixed by fixSample (and its layout was always right)
   try {
@@ -3732,7 +3642,7 @@ async function relayout(key) {
     if (sec.options && sec.options.pageStarts && sec.options.pageStarts.length) await pageBarNumbers(key).catch(() => null);
     if (mode !== "idle" || state.key !== key) return;
     await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION, readByApp: sec.readByApp });
-    if (state.key === key) toast(recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION ? (calTag ? "Now listening for your piano's sound in this piece" : "Back to the standard piano sound for this piece") : "Improved where the bars are on the pages", 2600);
+    if (state.key === key) toast(recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION ? "Back to the standard piano sound for this piece" : "Improved where the bars are on the pages", 2600);
   } catch { /* stays as it was */ }
 }
 

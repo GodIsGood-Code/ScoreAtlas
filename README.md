@@ -11,11 +11,16 @@ Sheet music on the iPad that turns its own pages by listening to you play.
 - **Teach:** play a piece, or any section of it, turning pages yourself. The app remembers how it sounds and where
   you turned. Teach more sections whenever you like; they add up, and re-teaching a section replaces it.
 - **Follow:** play it again and the app turns the pages for you. Start anywhere: it finds where you are and keeps
-  up when you stop, repeat a few bars, go back or skip ahead.
+  up when you stop, repeat a few bars, go back or skip ahead. Talking doesn't move the page; press and hold a bar to
+  say where you are; next time it picks up where you stopped. In a run-through it expects you to keep going.
+- **Learn from my playing:** passages you play smoothly twice, at a place the sheet music confirms, are kept, so
+  following matches your own piano there. Notes the reader got wrong are corrected when your playing shows it every
+  time (three run-throughs on two days or more).
 - **Read the music for me:** add a PDF and ScoreAtlas's reader (Audiveris on the ScoreAtlas server, `server/`) turns it
   into sheet music in a minute or two, so the app can follow without teaching. The PDF is deleted from the server once
   read. A scan it can't read? It says why, with a troubleshooting guide, and the notes can be read from a cleaner copy
-  while your own pages stay on screen.
+  while your own pages stay on screen. Curved pages from bound books are straightened and pencil marks taken out first,
+  and the bar numbers printed on your pages are read to match another edition's bars to them.
 - **Sheet music:** or add the piece's MusicXML file (for example from Audiveris, which reads scanned PDFs) and the app
   follows the piece without teaching, repeats and D.C./D.S. included, highlighting the measure you're playing.
   Sheet music from elsewhere (MuseScore, say) works with your own PDF: type the first bar of each page. For a piece
