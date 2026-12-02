@@ -31,9 +31,9 @@ Team into it, and their local copy then conflicts with our changes when they pul
   **calibration hidden** (`CALIBRATION_SHOWN`, localStorage `pt-calibrate-test` = "1" shows it; tests set it) until a
   real scale recording on the owner's piano is tested: what was learned from busy concerto playing may differ from a
   clean scale. **Calibration exercise**: `samples/calibration.pdf` (`tools/make_calibration.py` → MusicXML + Verovio SVG,
-  `tools/make_calibration_pdf.cjs`): chromatic scale E2–C6 at quarter = 60, then four chords with the pedal. The owner
-  also asked to make calibration the first step of the intro with an opt-out warning: waiting on that test (the warning
-  can't be claimed yet). Option 4 not built: learning never fired on the memo, so its effect can't be measured without
+  `tools/make_calibration_pdf.cjs`): chromatic scale E2–C6 at quarter = 60, then four chords with the pedal. **Owner's
+  decision (2026-12-02): no calibration** (it would mislead the app on another piano or in another room): stays hidden,
+  no intro step, no scale test; don't bring it back unless the owner asks. Option 4 not built: learning never fired on the memo, so its effect can't be measured without
   two separate recordings of the same passages. **Rule from now on: judge by the whole memo, or by both halves swapped,
   never by one half.** Run-through mode (fumble test, memo unchanged at 30 s) and strict corrections stay.
 - **1.2 (the owner's second big run, build 14):** asked (iPad note speed 11.7x): following by notes with an automatic
