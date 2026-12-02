@@ -32,7 +32,7 @@ async function makeScale(file) {
     viewport: { width: 1032, height: 1376 },
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`],
   });
-  await ctx.addInitScript(() => { try { localStorage.setItem('pt-test-sample', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pt-test-sample', '1'); localStorage.setItem('pt-calibrate-test', '1'); } catch {} });
   const page = ctx.pages()[0] || (await ctx.newPage());
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

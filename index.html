@@ -295,7 +295,7 @@
         <label class="switch"><input id="setLearn" type="checkbox"><span><b>Learn from my playing</b><small>Passages you play smoothly twice, at a place the sheet music confirms, are kept, so following matches your own piano there</small></span></label>
         <label class="switch"><input id="setAwake" type="checkbox"><span><b>Keep the screen on</b><small>So the iPad doesn't dim while you play</small></span></label>
       </section>
-      <section class="group">
+      <section class="group" id="calibGroup" hidden>
         <h3>Your piano</h3>
         <p class="note" id="calibText">Calibrate ScoreAtlas to your piano: you play a slow scale and a few chords (about a minute), and it learns how your piano sounds through this iPad's microphone in your room. Following from sheet music then listens for that sound.</p>
         <div class="actions"><button id="calibBtn" class="btn small" type="button">Calibrate to my piano</button><button id="calibUndo" class="btn small quiet" type="button" hidden>Forget the calibration</button></div>
@@ -317,7 +317,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 1.2 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 1.2.0.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -391,10 +391,9 @@
           <li><b>I'm here</b>: press and hold a bar for half a second (with sheet music) and following goes on from that bar at once. When ScoreAtlas isn't listening yet, holding a bar starts Follow from there. Next time you open the piece on the page where you stopped, it expects you to pick up there.</li>
           <li><b>Learn from my playing</b> (Settings, on by default): passages you play smoothly twice, at a place the sheet music confirms, are kept, so following matches your own piano there. Passages that sound like music elsewhere in the piece are never learned. <b>Piece → Forget what it learned</b> clears them.</li>
           <li>Talking is ignored: ScoreAtlas hears when someone speaks and doesn't move the page for it.</li>
-          <li><b>Calibrate to my piano</b> (Settings → Your piano): play a slow chromatic scale and a few chords, and ScoreAtlas learns how your piano sounds through the iPad's microphone. Following from sheet music listens for that sound. With Learn from my playing on, it also keeps fine-tuning that sound from every session.</li>
           <li><b>Run-throughs</b>: after half a minute of playing straight through, ScoreAtlas expects you to keep going at your tempo, so a smudged passage doesn't make it jump, and a page still turns on time. Stopping or turning a page yourself ends that.</li>
           <li><b>Misread notes corrected</b>: on a fast iPad, ScoreAtlas checks the notes after your sessions. When a note in the sheet music is played differently every single time, in at least three run-throughs on at least two days, it trusts your playing and corrects the note (and says so).</li>
-          <li>Music you play with a lot of pedal: in <b>Sheet music options</b>, tick <b>I hold the pedal through each bar</b>.</li>
+
           <li>Everything for practicing is in the <b>Practice</b> menu at the top.</li>
           <li><b>Loop a passage</b>: then tap the first and the last bar. Each repetition is counted with its tempo.</li>
           <li><b>Trouble spots</b>: the passages where you hesitated, slowed down or missed notes lately. Tap one: it loops with the metronome a little slower, and each clean time steps the tempo up.</li>
@@ -555,7 +554,6 @@
           <label class="field" for="barsInput">First bar on each following page</label>
           <input id="barsInput" type="text" inputmode="numeric" autocomplete="off" placeholder="for example 12, 27, 41">
           <p class="note">Only needed when the sheet music came from somewhere else or its pages don't match your PDF. <button id="barsReadBtn" class="link-btn inline" type="button">Read them from my pages</button></p>
-          <label class="switch"><input id="pedalInput" type="checkbox"><span><b>I hold the pedal through each bar</b><small>For music played with lots of pedal: ScoreAtlas listens for notes ringing on to the end of the bar</small></span></label>
           <div class="actions"><button id="applyBtn" class="btn small primary" type="button">Apply</button></div>
           <p class="note">Not read well? <button id="readAgain" class="link-btn inline" type="button">Read this PDF again</button> (the reader keeps improving) or <button id="cleanAgain" class="link-btn inline" type="button">read the notes from a cleaner copy</button>.</p>
         </details>

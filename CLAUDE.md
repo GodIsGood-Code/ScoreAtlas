@@ -17,10 +17,25 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · 1.0.1 (printed bar numbers, curved scans, rest turns) · 1.1 (Learn from my playing, speech filter, I'm here, pencil removal) · **1.2** (calibration, sound translation, run-throughs, misread notes corrected, pedal option; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · 1.0.1 (printed bar numbers, curved scans, rest turns) · 1.1 (Learn from my playing, speech filter, I'm here, pencil removal) · 1.2 (calibration, sound translation, run-throughs, misread notes corrected, pedal option) · **1.2.0.1** (translation and pedal off, calibration hidden: the 1.2 gains didn't hold up; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.2.0.1 (corrections, iPad 1.2 build 15):** the owner asked for an automatic pedal-style choice and option 4 (faster
+  learning) if it truly helps. Checking more carefully showed that **one half of the memo is not a reliable test**
+  (281–434 moments: about ±7 points by chance): pedal-by-the-bar was +7.8 on the second half but 57.5% vs 58.6% on the
+  whole memo; doubtful bars +6.7 → −5.2 whole; calibration learned on the second half and tested on the first 61.5% →
+  52.3%, on the whole memo 54.0% / 47.4% vs 58.6%; translation learned on the second half, tested on the first 61.5% →
+  58.5%. So: **translation off** (`TRANSLATE_ON` false in app.js), **pedal option removed** (no real effect to detect,
+  so no automatic choice either; two unbiased measures, best-fit ratio and best/second-best, also disagreed), and
+  **calibration hidden** (`CALIBRATION_SHOWN`, localStorage `pt-calibrate-test` = "1" shows it; tests set it) until a
+  real scale recording on the owner's piano is tested: what was learned from busy concerto playing may differ from a
+  clean scale. **Calibration exercise**: `samples/calibration.pdf` (`tools/make_calibration.py` → MusicXML + Verovio SVG,
+  `tools/make_calibration_pdf.cjs`): chromatic scale E2–C6 at quarter = 60, then four chords with the pedal. The owner
+  also asked to make calibration the first step of the intro with an opt-out warning: waiting on that test (the warning
+  can't be claimed yet). Option 4 not built: learning never fired on the memo, so its effect can't be measured without
+  two separate recordings of the same passages. **Rule from now on: judge by the whole memo, or by both halves swapped,
+  never by one half.** Run-through mode (fumble test, memo unchanged at 30 s) and strict corrections stay.
 - **1.2 (the owner's second big run, build 14):** asked (iPad note speed 11.7x): following by notes with an automatic
   per-device choice, a piano fingerprint ("calibration"), sound translation, expecting the tempo in run-throughs only,
   trusting doubtful bars less, pedal as you pedal, and correcting misread notes from playing strictly (same deviation

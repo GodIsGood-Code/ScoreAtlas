@@ -611,11 +611,16 @@ async function startFollow() {
 // key's tone (overtone shape) is learned. Kept per device in localStorage `pt-calibration`; sheet music is made to sound
 // like it (each piece when it's next opened, see relayout). On the owner's memo: 52.7% → 55.2% of moments on the right
 // bars, 59.4% with the sound translation.
+// Hidden (1.2.0.1) until a real calibration recording shows it helps: learned from the memo it hurt (whole memo 58.6% →
+// 47–54%). `pt-calibrate-test` in localStorage shows it (tests, and the owner's trial).
+const CALIBRATION_SHOWN = (() => { try { return localStorage.getItem("pt-calibrate-test") === "1"; } catch { return false; } })();
 function loadCalibration() {
+  if (!CALIBRATION_SHOWN) return null;
   try { const c = JSON.parse(localStorage.getItem("pt-calibration") || "null"); return c && c.amps ? { date: c.date, voice: { amps: Float32Array.from(c.amps), partials: c.partials } } : null; } catch { return null; }
 }
 let calib = null; // { chunks, rate } while recording
 function showCalibration() {
+  $("calibGroup").hidden = !CALIBRATION_SHOWN;
   const c = loadCalibration();
   $("calibUndo").hidden = !c;
   $("calibBtn").textContent = c ? "Calibrate again" : "Calibrate to my piano";
@@ -695,14 +700,17 @@ $("calibStart").addEventListener("click", async () => {
 // following from sheet music was sure); applied to sheet-music sections when Follow starts (with Learn from my playing on)
 let followRef = null;
 function loadTranslation() { try { return JSON.parse(localStorage.getItem("pt-translate") || "null"); } catch { return null; } }
+// (off since 1.2.0.1: swapping the memo's halves, learning on one and testing on the other, it went 61.5% → 58.5% one
+// way after +3 the other: no reliable gain)
+const TRANSLATE_ON = false;
 function translated(lesson) {
-  if (!settings.learn || !lesson) return lesson;
+  if (!TRANSLATE_ON || !settings.learn || !lesson) return lesson;
   const T = translationFrom(loadTranslation());
   if (!T) return lesson;
   return { version: 2, sections: sectionsOf(lesson).map((s) => (s.fromScore ? { ...s, chroma: applyTranslation(s.chroma, T) } : s)) };
 }
 function learnTranslationFrom(log) {
-  if (!settings.learn || !log || !followRef) return;
+  if (!TRANSLATE_ON || !settings.learn || !log || !followRef) return;
   const pairs = [];
   for (let i = 0; i < log.n; i++) {
     const j = log.pos[i];
@@ -961,7 +969,6 @@ function showScoreOptions(section) {
   }
   barsInput.value = (opts.pageStarts || []).join(", ");
   $("startPageInput").value = String(opts.firstPage || 1);
-  $("pedalInput").checked = !!opts.pedal;
 }
 applyBtn.addEventListener("click", () => {
   const section = sectionsOf(state.lesson).find((s) => s.fromScore);
@@ -972,8 +979,7 @@ applyBtn.addEventListener("click", () => {
   const parts = chosen.length && chosen.length < all.length ? chosen : null;
   const pageStarts = parsePageStarts(barsInput.value);
   const firstPage = Math.max(1, parseInt($("startPageInput").value, 10) || 1);
-  const pedal = $("pedalInput").checked;
-  addScore(section.scoreFile, section.name, { parts, pageStarts, firstPage, pedal, printedCounts: (section.options && section.options.printedCounts) || null, fixes: (section.options && section.options.fixes) || null });
+  addScore(section.scoreFile, section.name, { parts, pageStarts, firstPage, printedCounts: (section.options && section.options.printedCounts) || null, fixes: (section.options && section.options.fixes) || null });
   backToMusic();
 });
 
@@ -1937,12 +1943,12 @@ async function addScore(bytes, name, options = {}) {
     setStatus("Learning how the music sounds…");
     await breathe();
     const cal = loadCalibration();
-    const section = scoreSection(score, { ...SCORE_SETTINGS, ...(options.pedal ? { pedal: "bar" } : {}), ...(cal ? { voice: cal.voice } : {}) });
+    const section = scoreSection(score, { ...SCORE_SETTINGS, ...(cal ? { voice: cal.voice } : {}) });
     section.voiceTag = cal ? cal.date : 0; // which calibration the sound of the sheet music was made with
     Object.assign(section, {
       layout, rests, measures: score.measures.length, pages: score.pages, name,
       order: Int16Array.from(playOrder(score)), // played-order index -> measure, for the highlight
-      scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage, printedCounts: options.printedCounts || null, fixes: options.fixes || null, pedal: !!options.pedal },
+      scoreFile: bytes, options: { parts: options.parts || null, pageStarts: byBars ? options.pageStarts : [], firstPage, printedCounts: options.printedCounts || null, fixes: options.fixes || null },
       barAnchors: anchors,
       readByApp: !!(options.readByApp || (options.readByApp === undefined && sec0ReadByApp(bytes))),
       layoutVersion: LAYOUT_VERSION,
