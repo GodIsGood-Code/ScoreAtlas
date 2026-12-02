@@ -54,6 +54,12 @@ export const FOLLOW_SETTINGS = {
   // random playing at about 0.65–0.9. The same checks, with these limits:
   score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false, weakRatio: 0.76 },
   weakVotes: 3, // a so-so match on the page showing is taken once this many lookups in a row agree (see weakOnPage)
+  runThrough: 30, // seconds of steady following that make it a run-through (0: never; 15 cost practice 4 points on the memo) ...
+  runThroughRatio: 0.6, // ... then a jump needs a place fitting this much better than where we are ...
+  runThroughVotes: 3, // ... in this many checks in a row
+  runThroughAgree: 2, // ... unless lookups keep agreeing on a far place this many seconds
+  runThroughHold: 8, // seconds after losing the pianist mid-run-through that the place their tempo points to is expected
+  doubtCost: 0.2, // the middling cost doubtful bars are pulled toward (see trust; not used by the app for now)
   longQuery: 10, // seconds of playing looked at to tell copies of the same music apart ...
   longRatio: 0.85, // ... one copy must fit that longer stretch this much better than the others
   neighborRatio: 0.75, // before the pianist is heard on their page, the page beside it must fit this much better
@@ -92,16 +98,21 @@ export function makeLesson(frames, turns, info = {}, settings = FOLLOW_SETTINGS)
   const chroma = new Float32Array(length * 12);
   const onset = new Float32Array(length * 12);
   const sound = new Uint8Array(length);
+  // the notes heard (or written) at each moment too, when known for every frame (following by notes, engine/notes.js)
+  const withNotes = keep.length > 0 && keep.every((src) => frames[src].nchroma);
+  const nchroma = withNotes ? new Float32Array(length * 12) : null;
+  const nonset = withNotes ? new Float32Array(length * 12) : null;
   keep.forEach((src, j) => {
     chroma.set(frames[src].chroma, j * 12);
     onset.set(frames[src].onset, j * 12);
     sound[j] = frames[src].sounding ? 1 : 0;
+    if (withNotes) { nchroma.set(frames[src].nchroma, j * 12); nonset.set(frames[src].nonset, j * 12); }
   });
   const lessonTurns = turns
     .map((t) => ({ frame: map[Math.min(Math.max(t.frame, 0), frames.length - 1)], page: t.page }))
     .sort((a, b) => a.frame - b.frame);
   const source = Int32Array.from(keep); // lesson frame -> teaching frame
-  return { version: 1, frameRate: FRAME_RATE, length, chroma, onset, sound, source, turns: lessonTurns, ...info };
+  return { version: 1, frameRate: FRAME_RATE, length, chroma, onset, sound, source, turns: lessonTurns, ...(withNotes ? { nchroma, nonset } : {}), ...info };
 }
 
 // A piece can be taught in sections: each Teach adds one (a stretch of playing with its own page turns).
@@ -153,6 +164,7 @@ export function flatten(lesson) {
     fromScore: new Uint8Array(length), // 1 where the section was learned from sheet music
     barTurns: new Uint8Array(length), // 1 where page turns come from the sheet music's bars (sheet music, or learned from playing)
     measure: new Int16Array(length).fill(-1), // the score measure being played (sheet-music sections only)
+    trust: new Float32Array(length).fill(1), // how much the notes there can be trusted (doubtful readings less)
     played: new Int16Array(length).fill(-1), // ... and its place in the played order (repeats count twice)
     startOf: new Int32Array(length), // where each moment's section starts ...
     endOf: new Int32Array(length), // ... and ends (exclusive)
@@ -170,6 +182,7 @@ export function flatten(lesson) {
     if (sec.fromScore) flat.fromScore.fill(1, at, at + sec.length);
     if (sec.fromScore || sec.learned) flat.barTurns.fill(1, at, at + sec.length);
     if (sec.measure) flat.measure.set(sec.measure, at);
+    if (sec.trust) flat.trust.set(sec.trust, at);
     if (sec.played) flat.played.set(sec.played, at);
     if (sec.layout) flat.layout = sec.layout; // where each score measure is on the page
     if (sec.order) flat.order = sec.order; // played-order index -> score measure
@@ -325,7 +338,9 @@ export class Follower {
     }
     const onsetDist = lo > 0 && fo > 0 ? 1 - don : lo > 0 || fo > 0 ? 0.6 : 0;
     const w = L.fromScore && L.fromScore[j] ? cfg.scoreOnsetWeight : cfg.onsetWeight;
-    return (1 - w) * (1 - dc) + w * onsetDist;
+    const c = (1 - w) * (1 - dc) + w * onsetDist;
+    // a doubtful bar of the reading counts less: its cost is pulled toward a middling one
+    return L.trust && L.trust[j] < 1 ? L.trust[j] * c + (1 - L.trust[j]) * cfg.doubtCost : c;
   }
 
   push(frame) {
@@ -349,13 +364,30 @@ export class Follower {
     if (this.status === "waiting") this.status = "searching";
 
     if (this.status === "following") this.track(frame);
+    this.steady = this.status === "following" && this.trackingWell() ? (this.steady || 0) + 1 : this.status === "following" ? this.steady || 0 : 0;
     this.sinceLookup++;
     if (this.status === "searching" && this.sinceLookup >= F.searchEvery) this.lookUp();
     else if (this.status === "following" && this.sinceLookup >= F.checkEvery) this.checkForJump();
+    this.turnOnTempo();
     return this.state();
   }
 
+  // Lost in the middle of a run-through, with a page turn coming: the pianist plays on at their tempo, so the turn comes
+  // when that tempo reaches it (rather than late, once they're found again)
+  turnOnTempo() {
+    const L0 = this.lostAt, F = this.frames;
+    if (this.status !== "searching" || !L0 || !L0.runThrough || this.flip || this.clock - L0.clock >= this.cfg.runThroughHold * FRAME_RATE) return;
+    const t = this.lesson.turns[this.turnIndex];
+    if (!t || t.frame < L0.position || this.lesson.startOf[t.frame] !== this.lesson.startOf[L0.position]) return;
+    const expect = L0.position + (this.clock - L0.clock) * L0.pace;
+    if (expect >= t.frame - this.aheadOf(t) && t.frame - L0.position <= this.cfg.runThroughHold * FRAME_RATE) {
+      this.turnIndex++;
+      this.show(t.page, "turn");
+    }
+  }
+
   afterPause() {
+    this.steady = 0; // a stop ends a run-through
     this.recent = []; // what was played before the pause may be from somewhere else
     this.history = [];
     this.trail = []; // ... and the pace may be different
@@ -405,7 +437,7 @@ export class Follower {
 
     if (this.recentCost > cfg.unsureCost) {
       if (++this.lostRun > F.lost) {
-        this.lostAt = { position: this.position, clock: this.clock };
+        this.lostAt = { position: this.position, clock: this.clock, pace: this.pace(), runThrough: this.inRunThrough };
         this.status = "searching";
         this.sinceLookup = F.searchEvery;
       }
@@ -654,6 +686,24 @@ export class Follower {
         strong = near.cost <= this.limits(near.frame).strongRatio * background;
       }
     }
+    // Lost in the middle of a run-through (a fumble, a smudged passage): the pianist plays on at their tempo, so they
+    // should be about where that tempo has taken them by now. For `runThroughHold` seconds a place far from there
+    // needs a strong fit agreed on by several lookups; near there, the usual rules
+    const L0 = this.lostAt;
+    if (L0 && L0.runThrough && !this.flip && this.clock - L0.clock < this.cfg.runThroughHold * FRAME_RATE) {
+      const expect = L0.position + (this.clock - L0.clock) * L0.pace, reach = 4 * FRAME_RATE;
+      if (Math.abs(pick.frame - expect) > reach) {
+        const near = candidates
+          .filter((c) => Math.abs(c.frame - expect) <= reach && c.cost <= this.limits(c.frame).goodRatio * background)
+          .sort((x, y) => x.cost - y.cost)[0];
+        if (near) { pick = near; strong = near.cost <= this.limits(near.frame).strongRatio * background; }
+        else {
+          const rv = this.rtVote, agrees = rv && Math.abs(pick.frame - (rv.frame + (this.clock - rv.clock))) <= this.frames.jump;
+          this.rtVote = { frame: pick.frame, clock: this.clock, since: agrees ? rv.since : this.clock };
+          if (!(strong && this.clock - this.rtVote.since >= this.cfg.runThroughAgree * FRAME_RATE)) { this.pending = null; return; }
+        }
+      }
+    }
     // Common sense: a so-so match may move us within the page on screen, but going to another page takes a strong
     // match (or a page flip by the pianist), since a look-alike passage on another page is more likely than a jump
     // (After a pause a restart is expected, and going back over a page turn is common: the next page either way is fine.)
@@ -688,7 +738,7 @@ export class Follower {
     this.misfit = here <= this.limits(this.position).lostRatio * background || this.trackingWell() ? 0 : (this.misfit || 0) + 1;
     if (this.misfit >= 2) {
       this.misfit = 0;
-      this.lostAt = { position: this.position, clock: this.clock };
+      this.lostAt = { position: this.position, clock: this.clock, pace: this.pace(), runThrough: this.inRunThrough };
       this.status = "searching";
       this.sinceLookup = F.searchEvery;
       return;
@@ -739,11 +789,21 @@ export class Follower {
     const same = this.vote && Math.abs(this.vote.frame - pick.frame) < 2 * F.jump;
     this.vote = { frame: pick.frame, count: same ? this.vote.count + 1 : 1 };
     const strong = pick.cost <= this.limits(pick.frame).strongRatio * background;
+    // A run-through (a while of steady following, no stop, no flip): the pianist plays on at their tempo and doesn't
+    // jump, so leaving takes much more: a far better fit, agreed on by more checks in a row
+    if (this.inRunThrough && !this.flip) {
+      if (pick.cost <= cfg.runThroughRatio * here && this.vote.count >= cfg.runThroughVotes) this.moveTo(pick.frame);
+      return;
+    }
     if (this.vote.count >= (this.expectJump && strong ? 1 : 2)) this.moveTo(pick.frame);
   }
 
+  // Playing straight through for a while (see runThrough): set back by any stop, jump, flip, "I'm here" or lost moment
+  get inRunThrough() { return this.cfg.runThrough > 0 && (this.steady || 0) >= this.cfg.runThrough * FRAME_RATE; }
+
   // Start tracking from lesson frame j (after a lookup), and show the page that goes with it
   moveTo(j) {
+    this.steady = 0;
     this.moves = (this.moves || 0) + 1; // lets the measure highlight follow a jump at once
     this.D.fill(Infinity);
     this.next.fill(Infinity);
@@ -794,6 +854,7 @@ export class Follower {
   // The pianist turned a page by hand
   pianistTurned(page) {
     this.page = page;
+    this.steady = 0;
     // the pianist has shown us where they are: stay on that page (or next to it) unless the music clearly says otherwise
     this.anchor = { page, until: this.clock + this.frames.anchor };
     const turns = this.lesson.turns;

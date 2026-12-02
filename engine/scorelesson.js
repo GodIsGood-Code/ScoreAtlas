@@ -6,19 +6,38 @@
 import { FeatureExtractor, FRAME_RATE } from "./features.js";
 import { makeLesson } from "./follower.js";
 import { playOrder, timeline } from "./score.js";
-import { synthesize } from "./synth.js";
+import { synthesize, SYNTH_SETTINGS } from "./synth.js";
+import { writtenNotes } from "./notes.js";
 
 export const SCORE_SETTINGS = {
   sampleRate: 22050,
   leadBeats: 1, // turn the page this many beats before the new page starts (on top of the follower's own lead)
+  // optional: pedal ("bar": notes held to the end of their bar), voice (a calibration, fingerprint.js), trust (doubtful
+  // bars count less: barTrust; tried, not used: 58.6% → 53.4% on the owner's memo), ring (seconds), withNotes
 };
+
+// How much each measure's notes can be trusted (1 = fully): a bar whose length doesn't add up to what the bars around it
+// hold was probably misread (a missed tuplet, a wrong note value, a lost or extra barline), and its notes with it
+export function barTrust(score, { doubtful = 0.5, slack = 0.15 } = {}) {
+  const ms = score.measures;
+  return ms.map((m, i) => {
+    const near = [];
+    for (let k = Math.max(0, i - 4); k <= Math.min(ms.length - 1, i + 4); k++) if (k !== i && ms[k].quarters > 0) near.push(ms[k].quarters);
+    if (near.length < 3 || !(m.quarters > 0)) return 1;
+    near.sort((a, b) => a - b);
+    const usual = near[near.length >> 1];
+    return Math.abs(m.quarters - usual) > slack * usual ? doubtful : 1;
+  });
+}
 
 export function scoreSection(score, settings = SCORE_SETTINGS) {
   const order = playOrder(score);
   if (!order.length) throw new Error("The sheet music has no measures.");
-  const { starts, notes, tempoAt } = timeline(score, order);
+  let { starts, notes, tempoAt } = timeline(score, order);
+  // pedaling like the pianist: notes held to the end of their bar (pedal changed with the bar), or ringing longer
+  if (settings.pedal === "bar") notes = notes.map((n) => ({ ...n, t1: Math.max(n.t1, starts[n.played + 1] ?? n.t1) }));
   if (!notes.length) throw new Error("No notes were found in the sheet music.");
-  const audio = synthesize(notes, settings.sampleRate);
+  const audio = synthesize(notes, settings.sampleRate, settings.ring !== undefined ? { ...SYNTH_SETTINGS, ring: settings.ring } : undefined, settings.voice || null);
   const frames = [];
   const fx = new FeatureExtractor(settings.sampleRate, (f) => frames.push(f));
   // Quiet first, so the extractor learns the room, and a faint hiss throughout like any real
@@ -34,6 +53,12 @@ export function scoreSection(score, settings = SCORE_SETTINGS) {
   }
   for (let i = 0; i < all.length; i += 2048) fx.push(all.subarray(i, i + 2048));
 
+  // the written notes' note names at each frame, for following by notes (engine/notes.js; tests only for now: it lost
+  // to following by sound on the owner's memo, 54.9% against 58.6%)
+  if (settings.withNotes) {
+    const written = writtenNotes(notes, frames.map((f) => f.time - offset - 0.04), undefined, settings.ring !== undefined ? () => settings.ring : settings.ringOf);
+    frames.forEach((f, i) => { f.nchroma = written.chroma.subarray(i * 12, i * 12 + 12); f.nonset = written.onset.subarray(i * 12, i * 12 + 12); });
+  }
   const frameAt = (t) => {
     const k = frames.findIndex((f) => f.time - offset >= t);
     return k < 0 ? frames.length - 1 : k;
@@ -56,9 +81,14 @@ export function scoreSection(score, settings = SCORE_SETTINGS) {
   const section = makeLesson(frames, turns, { startPage: pageOf(0), fromScore: true, taughtAt: Date.now() });
   section.measure = new Int16Array(section.length);
   section.played = new Int16Array(section.length); // the played-order index (repeats counted twice)
+  const trust = settings.trust ? barTrust(score, settings.trust) : null;
+  if (trust) section.trust = new Float32Array(section.length);
+  if (settings.keepTimes) section.times = new Float32Array(section.length); // each frame's moment on the timeline
   for (let j = 0; j < section.length; j++) {
+    if (settings.keepTimes) section.times[j] = frames[section.source[j]].time - offset;
     section.played[j] = playedAt[section.source[j]];
     section.measure[j] = order[section.played[j]];
+    if (trust) section.trust[j] = trust[section.measure[j]];
   }
   delete section.source;
   return section;

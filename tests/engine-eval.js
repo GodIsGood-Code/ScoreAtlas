@@ -46,8 +46,38 @@ export function featuresOf(file) {
   const frames = [];
   const fx = new FeatureExtractor(sampleRate, (f) => frames.push(f));
   for (let i = 0; i < samples.length; i += 1024) fx.push(samples.subarray(i, i + 1024));
-  return frames;
+  return process.env.NOTES ? notesOf(file, frames) : frames;
 }
+
+// NOTES=1: following by notes, as the app would live (engine/notes.js): each frame's note names come from the note
+// recognizer's output for the file (FILE.bpraw.json, from tools/basic_pitch_node.mjs --raw), and a performance reaches
+// the follower NOTE_SETTINGS.delay late (a lesson's teaching recording doesn't: its notes are attached afterwards)
+const NOTE_RAW = new Map();
+function notesOf(file, frames) {
+  const raw = file.replace(/\.wav$/, ".bpraw.json");
+  if (!fs.existsSync(raw)) throw new Error(`NOTES=1 needs ${raw}`);
+  const { HeardNotes, NOTE_SETTINGS } = NOTE_MOD;
+  const heard = new HeardNotes(), FPS = NOTE_SETTINGS.modelRate;
+  const unb64 = (s) => { const b = Buffer.from(s, "base64"); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
+  const rows = [];
+  for (const c of JSON.parse(fs.readFileSync(raw, "utf8"))) {
+    const f = unb64(c.frames), o = unb64(c.onsets);
+    for (let r = 0; r < f.length / 88; r++) { const t = c.a + r / FPS; if (t >= c.start && t < c.start + 30) rows.push([t, f.subarray(r * 88, r * 88 + 88), o.subarray(r * 88, r * 88 + 88)]); }
+  }
+  rows.sort((a, b) => a[0] - b[0]);
+  let r = 0;
+  const out = frames.map((f) => {
+    while (r < rows.length && rows[r][0] <= f.time) { heard.push(...rows[r]); r++; }
+    const n = heard.at(f.time - 0.04);
+    return { ...f, chroma: n.chroma, onset: n.onset, nchroma: n.chroma, nonset: n.onset };
+  });
+  if (/(^|\/)(ref|short_teach)[^/]*\.wav$/.test(file)) return out;
+  // live: what the follower gets at frame i is frame i - delay (times stay the clock's)
+  const D = Math.round(NOTE_SETTINGS.delay * 50);
+  return out.map((f, i) => (i >= D ? { ...out[i - D], time: f.time, index: f.index } : { ...f, sounding: false, chroma: new Float32Array(12), onset: new Float32Array(12) }));
+}
+const NOTE_MOD = process.env.NOTES ? await import("../engine/notes.js") : null;
+if (process.env.NOTES) FOLLOW_SETTINGS.anticipation += NOTE_MOD.NOTE_SETTINGS.delay; // turns earlier by the notes' lag
 
 const interp = (xs, ys, x) => {
   if (x <= xs[0]) return ys[0];

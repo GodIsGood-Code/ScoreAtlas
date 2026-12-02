@@ -11,7 +11,9 @@ export const SYNTH_SETTINGS = {
 };
 
 // notes: [{ midi, t0, t1 }] in seconds. Returns mono samples at `sampleRate`.
-export function synthesize(notes, sampleRate = 22050, cfg = SYNTH_SETTINGS) {
+// voice (optional, engine/fingerprint.js): the pianist's own piano: { amps: Float32Array(88 * partials), partials },
+// each key's overtone strengths, used in place of the textbook 1/h shape.
+export function synthesize(notes, sampleRate = 22050, cfg = SYNTH_SETTINGS, voice = null) {
   // the melody: the highest note among those starting together
   const top = new Set();
   const byStart = new Map();
@@ -36,7 +38,9 @@ export function synthesize(notes, sampleRate = 22050, cfg = SYNTH_SETTINGS) {
     for (let h = 1; h <= cfg.partials; h++) {
       const f = f0 * h * Math.sqrt(1 + 0.0004 * h * h); // piano strings are slightly stretched
       if (f >= nyquist * 0.9) break;
-      const amp = (gain * 0.22) / h ** cfg.rolloff;
+      const k = note.midi - 21;
+      const amp = voice && k >= 0 && k < 88 && h <= voice.partials ? gain * 0.22 * voice.amps[k * voice.partials + h - 1] : (gain * 0.22) / h ** cfg.rolloff;
+      if (!(amp > 0)) continue;
       const tau = (cfg.decay * lowNote) / (1 + 0.45 * (h - 1)); // higher overtones fade faster
       const decay = Math.exp(-1 / (tau * sampleRate));
       const release = Math.exp(-1 / (0.25 * sampleRate));

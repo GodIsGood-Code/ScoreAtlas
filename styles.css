@@ -731,3 +731,7 @@ a.btn { text-decoration: none; }
 .speed-test { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .speed-test p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .speed-test p b { color: var(--ink); }
+
+/* Calibrate to my piano */
+.calib-steps { margin: 0 0 10px; padding-left: 20px; line-height: 1.5; }
+.calib-steps li { margin: 4px 0; }

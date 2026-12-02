@@ -94,3 +94,18 @@ export async function hearNotes(samples, rate, { onProgress = () => {}, stop = (
   onProgress(1);
   return { notes: notes.sort((x, y) => x.t - y.t), soft: soft.sort((x, y) => x.t - y.t) };
 }
+
+
+// The model's own output for a recording (for the piano calibration, engine/fingerprint.js): how strongly each of
+// the 88 keys sounds, about 86 times a second. Returns { frames: [Float32Array(88)], rate } from the start of `samples`.
+export async function hearFrames(samples, rate) {
+  const { bp } = await loadModel();
+  const SR = 22050, audio = resample(samples, rate, SR), frames = [];
+  for (let start = 0; start < audio.length; start += 30 * SR) {
+    const piece = audio.subarray(start, Math.min(audio.length, start + 30 * SR));
+    const got = [];
+    await bp.evaluateModel(piece, (f) => { for (const r of f) got.push(Float32Array.from(r)); }, () => {});
+    frames.push(...got.slice(0, Math.round((piece.length / SR) * (SR / 256))));
+  }
+  return { frames, rate: SR / 256 };
+}

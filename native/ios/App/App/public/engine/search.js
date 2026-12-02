@@ -98,6 +98,13 @@ export class Searcher {
     // how much onsets count at each coarse position: less where the section was made from sheet music (see
     // scoreOnsetWeight in follower.js)
     this.onsetWeight = new Float32Array(M).fill(settings.onsetWeight);
+    // how much each coarse position's notes can be trusted (doubtful readings less: see follower.js trust)
+    this.trust = null;
+    if (L.trust) {
+      this.trust = new Float32Array(M).fill(1);
+      for (let j = 0; j < M; j++) this.trust[j] = L.trust[this.endFrame[j]];
+      if (this.trust.every((x) => x === 1)) this.trust = null;
+    }
     if (L.fromScore && settings.scoreOnsetWeight !== undefined) {
       for (let j = 0; j < M; j++) if (L.fromScore[this.endFrame[j]]) this.onsetWeight[j] = settings.scoreOnsetWeight;
     }
@@ -130,7 +137,9 @@ export class Searcher {
     if (n === 0 || M === 0) return { candidates: [], row: null };
     let prev = this.prev, cur = this.cur;
     const ow = this.onsetWeight;
-    for (let j = 0; j < M; j++) prev[j] = pairCost(Q, 0, C, j, cfg, ow[j]);
+    const tr = this.trust, dc = cfg.doubtCost;
+    const pc = tr ? (i, j) => { const c = pairCost(Q, i, C, j, cfg, ow[j]); return tr[j] < 1 ? tr[j] * c + (1 - tr[j]) * dc : c; } : (i, j) => pairCost(Q, i, C, j, cfg, ow[j]);
+    for (let j = 0; j < M; j++) prev[j] = pc(0, j);
     const first = this.first;
     for (let i = 1; i < n; i++) {
       for (let j = 0; j < M; j++) {
@@ -140,7 +149,7 @@ export class Searcher {
         if (j - 1 >= f0 && prev[j - 1] < b) b = prev[j - 1];
         if (j - 2 >= f0 && prev[j - 2] + cfg.skip2Cost < b) b = prev[j - 2] + cfg.skip2Cost;
         if (j - 3 >= f0 && prev[j - 3] + cfg.skip3Cost < b) b = prev[j - 3] + cfg.skip3Cost;
-        cur[j] = b + pairCost(Q, i, C, j, cfg, ow[j]);
+        cur[j] = b + pc(i, j);
       }
       const t = prev;
       prev = cur;

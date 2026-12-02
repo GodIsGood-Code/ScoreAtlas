@@ -298,6 +298,7 @@ export class FeatureExtractor {
       chroma,
       onset,
       onsetStrength: strength,
+      ...(cfg.keepEnergy ? { energy: Float32Array.from(E), noiseEnergy: Float32Array.from(NE) } : {}),
       display: this.display(E),
     };
   }

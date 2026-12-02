@@ -17,10 +17,51 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · 1.0.1 (printed bar numbers, curved scans, rest turns) · **1.1** (Learn from my playing, speech filter, I'm here, pencil removal; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 1.0 (App Store launch) · 1.0.1 (printed bar numbers, curved scans, rest turns) · 1.1 (Learn from my playing, speech filter, I'm here, pencil removal) · **1.2** (calibration, sound translation, run-throughs, misread notes corrected, pedal option; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.2 (the owner's second big run, build 14):** asked (iPad note speed 11.7x): following by notes with an automatic
+  per-device choice, a piano fingerprint ("calibration"), sound translation, expecting the tempo in run-throughs only,
+  trusting doubtful bars less, pedal as you pedal, and correcting misread notes from playing strictly (same deviation
+  in several run-throughs on several days). Measured with `notes/msnotes.mjs` (scratchpad; memo multistart, 16 × 90 s,
+  or the second half 270–480 s every 15 s when something is learned from the first half) and the synthetic suites
+  (all unchanged at the end: 24/24, 44/45 31/32 0 stray, 14/14, rondo 42/42, score-eval, learn-eval). **Shipped:**
+  **Calibrate to my piano** (Settings → Your piano, `#calibBtn`, `#calibCard`; `engine/fingerprint.js`): a minute of a
+  slow chromatic scale and chords recorded at the microphone's rate; `hearFrames` (pitch.js, the model's 88-key output)
+  says which keys sound, a FeatureExtractor with `keepEnergy` gives each frame's 76 pitch energies; `learnTemplates`
+  (non-negative least squares, multiplicative updates, frames with ≤ 3 keys) → `voiceFrom(…, { shape: true })` (overtone
+  shape per key, loudness left out; full learned loudness was worse, 49.1%) → `pt-calibration` (≥ 24 keys); synth.js
+  `synthesize(…, voice)` uses it; sections carry `voiceTag`, and `relayout` remakes a piece's sheet music when the tag
+  differs (keeping learned sections). Memo second half 52.7% → 55.2% (learned from the memo's first half with ≤ 3 keys;
+  ≤ 2 keys: too little, 34.9%). `tests/calibrate.cjs` (a synthesized scale through the fake microphone: 40 keys).
+  **Sound translation** (`engine/translate.js`): 12 × 12 table, live ≈ T × reference, ridge least squares (pull to the
+  identity scaled to the data: a fixed 0.5 swamped it), sums kept per device in `pt-translate` (`addPairs`, older
+  sessions × 0.9), learned after each session from confident score-section moments against the untranslated reference
+  (`followRef`), applied to score sections at Follow start (`translated`); reset by a (new) calibration; with Learn
+  from my playing. Memo second half 52.7% → 55.9%, with calibration **59.4%**; EOA run-through highlight 87% → 90%.
+  **Run-throughs** (follower `steady`, `inRunThrough`, `runThrough` 30 s; 15 s cost practice 4 points on the memo):
+  after 30 s of steady following with no stop/jump/flip, a jump needs 0.6× the cost and 3 checks; lost mid-run-through
+  (`lostAt.runThrough`), for `runThroughHold` 8 s lookups prefer the place the pace points to and a far place needs a
+  strong fit agreed for `runThroughAgree` 2 s, and `turnOnTempo` turns a page when the pace reaches it. Fumble test
+  (`notes/fumble.mjs`: 3 s of random playing in 5 performances × 3 places): turns on time 38 → 41/45, stray 17 → 6.
+  **Misread notes corrected** (`engine/autocorrect.js`, app `correctFromPlaying`, `scoreAsFollowed`): every note check
+  (Check my notes, or a quiet one after a session ≥ 60 s on a device whose measured speed `pt-note-speed` ≥ 6) adds
+  evidence `<key>|evidence`; a written note is corrected only when, in ≥ 3 passes on ≥ 2 days, it was always missing
+  (taken out) or always the same other note (replaced), never played as written; kept in options `fixes`, sheet music
+  re-added with `keepLearned`; evidence dropped when another file is added. `tests/autocorrect-eval.js` (6 misread
+  pitches and 2 added notes undone, a mistakes performance never "corrected", nothing after one day), `tests/run2-unit.js`.
+  Check my notes now uses `scoreAsFollowed` (bar repair, corrections) so its bars match the follower's.
+  **Pedal option** (Sheet music options `#pedalInput`, options `pedal` → scoreSection `pedal: "bar"`): notes held to the
+  bar's end. Memo second half 52.0% → 59.8%, but EOA practice 9/12 → 5/12 found: not automatic; choosing by the fit of
+  confident moments picked "as written" for both pieces (biased toward the reference being followed), so manual.
+  **Not shipped:** following by notes (`engine/notes.js`: `HeardNotes`, `writtenNotes`, `noteView`; scoreSection
+  `withNotes`; tests: `NOTES=1` in engine-eval's featuresOf hears every recording by notes, 0.75 s late): memo 54.9% at
+  best (onsets 0.3; floor 0.2/0.3, ring 0.25 worse) against sound 58.6%; practice suite 34/45 against 44/45; run-throughs
+  24/24 either way; the delay isn't the cause (54.0% with none); the live listener was built and removed. So no
+  automatic method choice is needed (sound everywhere). Doubtful bars counting less (`barTrust`, follower `trust`,
+  search `trust`; 181 of 545 Henle bars by length): whole memo 58.6% → 53.4% (the second half's +6 was chance); EOA and
+  synthetic unchanged; plumbing kept, off.
 - **1.1 (the owner's big run, build 13):** the owner asked to try note listening, six reading ideas, Learn from my playing
   (guards against the wrong place and mistakes "really really good"), a speech filter, an "I'm here" tap, rhythm,
   picking up where they left off; implement only what measures better. Measured on the Schumann memo by
@@ -697,7 +738,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     system's count chosen by dynamic programming over barline clarity plus a share-by-width prior.
   - `hearing.js`: the "Hearing" note display.
   - `trouble.js`: `troubleSpots(sessions, count)` and `troubleText` (see Test 16).
-  - `learn.js`: Learn from my playing (see 1.1).
+  - `learn.js`: Learn from my playing (see 1.1). `fingerprint.js`, `translate.js`, `autocorrect.js`, `notes.js`: see 1.2.
   - `notecheck.js`: wrong-note detection. `expectedNotes(bars, measures)` times the written notes from the bar entry
     times; `checkNotes(expected, heard)`: written and heard chords lined up by dynamic programming (`alignTimes`, so
     rubato inside a bar doesn't count as missing), then a written note is fine if heard at its pitch within 0.15 s (or
@@ -761,6 +802,9 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     (overlaps, cut-off text, text off the screen); run it after any UI change. Screenshots in tests/output/long-text/.
   - `node tests/barnumbers-unit.js` and `NODE_PATH="$(npm root -g)" node tests/barnumbers-app.cjs`: printed bar numbers
     (the solver on made-up OCR; the Warm-ups read in the browser through a local reader with Tesseract installed).
+  - `node tests/run2-unit.js`, `node tests/autocorrect-eval.js` (needs the performances' *.bp.json) and
+    `NODE_PATH="$(npm root -g)" node tests/calibrate.cjs`: translation, strict corrections, calibration (see 1.2).
+    `NOTES=1 node tests/engine-eval.js …` (and practice/sections): following by notes (needs *.bpraw.json).
   - `node tests/learn-eval.js`: Learn from my playing on the A A B A performances (needs score-eval's files).
   - `NODE_PATH="$(npm root -g)" node tests/im-here.cjs`: I'm here, the last place kept, the speed test, the setting.
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
