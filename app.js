@@ -1804,6 +1804,10 @@ async function addScore(bytes, name, options = {}) {
     const keptIdx = options.parts && options.parts.length ? options.parts : full.parts.map((_, i) => i);
     const keptStaves = keptIdx.reduce((n, i) => n + ((full.parts[i] && full.parts[i].staves) || 1), 0);
     const allStaves = full.parts.reduce((n, p) => n + (p.staves || 1), 0);
+    const partNotes = full.parts.map(() => 0);
+    for (const m of full.measures) for (const nt of m.notes) if (partNotes[nt.part] !== undefined) partNotes[nt.part]++;
+    const noteSum = partNotes.reduce((a, b) => a + b, 0) || 1;
+    const keptOnTop = keptIdx.length === 1 && partNotes.slice(0, keptIdx[0]).every((c) => c < 0.02 * noteSum);
     const pianistStaves = (count) => {
       if (!byBars && count === allStaves) {
         const out = [];
@@ -1812,13 +1816,18 @@ async function addScore(bytes, name, options = {}) {
         return out;
       }
       if (count === keptStaves) return Array.from({ length: count }, (_, k) => k);
-      if (byBars && count === 4 && keptStaves === 2) return [0, 1];
+      // a four-staff line with the pianist's two-staff part on top: another edition's two-piano score, or this PDF read
+      // with a few stray misread parts besides (1.0 test: the Henle reading's extra "parts" meant no rest was ever found)
+      if (count === 4 && keptStaves === 2 && (byBars || keptOnTop)) return [0, 1];
       return null;
     };
     const rests = new Uint8Array(score.measures.length);
     const markRests = (img, list) => { // list: [measure index, box]
       if (!list.length) return;
-      const ink = staffInkInBoxes(img.gray, img.w, img.h, list.map((x) => x[1]));
+      // the first bar of a line also holds the clef and key signature: staffInkInBoxes skips them (1.0 test: those bars
+      // never counted as rests)
+      const starts = list.map(([, b]) => !list.some(([, o]) => o !== b && o.x1 <= b.x0 + 0.01 && o.y0 < b.y1 && o.y1 > b.y0));
+      const ink = staffInkInBoxes(img.gray, img.w, img.h, list.map((x, k) => ({ ...x[1], start: starts[k] })));
       list.forEach(([mi], k) => {
         const mine = pianistStaves(ink[k].length);
         const wide = list[k][1].x1 - list[k][1].x0 >= 0.06; // a sliver of a box (a bar found wrongly) says nothing
@@ -3631,7 +3640,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // How the bar boxes are found on the pages. Raise it when that improves: a piece whose boxes were found by an older
 // version gets them found again (with its sheet music and options) the next time it's opened.
 // 2 (0.6.0.3): hole punches and stamps in the margin, tilted scans, staves grouped by the line joining them.
-const LAYOUT_VERSION = 3; // 3 (0.6.2): curved scans straightened, systems by their joining line, rest bars, printed bar numbers
+const LAYOUT_VERSION = 4; // 3 (0.6.2): curved scans straightened, systems by their joining line, rest bars, printed bar numbers; 4 (1.0.0.1): rests found in a reading of the pianist's own two-piano PDF and in the first bar of a line, a reading with too many lines boxed by the picture
 async function relayout(key) {
   const sec = scoreSectionOf();
   const recal = !!(sec && sec.scoreFile && sec.voiceTag); // made with a calibration (tried in 0.8): the standard sound again

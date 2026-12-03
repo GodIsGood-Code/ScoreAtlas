@@ -298,6 +298,11 @@ function measuresFlat(gray, w, h, counts) {
   // staves are (lyrics between choir staves can leave gaps as big as the gaps between systems).
   let systems = bySystemLine(gray, w, all.slice().sort((a, b) => a.top - b.top), systemsWanted);
   if (!systems) {
+    // the page's own lines of music, clearly joined and all of one size, but fewer than the file says (a reading
+    // that broke the lines elsewhere: the Henle's page 30 came as 8 "lines" for 4, and each staff got boxes of its
+    // own): the file's line breaks are wrong here, so let the caller share the page's bars out by the picture instead
+    const multi = cleanGroups(joinedStaves(gray, w, all.slice().sort((a, b) => a.top - b.top))).filter((g) => g.length > 1);
+    if (multi.length >= 2 && multi.length < systemsWanted && multi.every((g) => g.length === multi[0].length)) return null;
     // otherwise by spacing: try 4, 3, 2, 1 staves per system, keep that many of the strongest staves, and accept the
     // grouping if staves of one system are closer together than staves of different systems
     let found = null;
@@ -618,8 +623,9 @@ export function staffInkInBoxes(gray, w, h, boxes) {
       const lineRows = new Set();
       for (const yl of st.lines) for (let d = -1; d <= 1; d++) lineRows.add(Math.round(yl) + d);
       const ya = Math.max(0, Math.round(st.top - 0.6 * sp)), yb = Math.min(h - 1, Math.round(st.bottom + 0.6 * sp));
-      const xa = Math.max(0, Math.round(x0 + 1.2 * sp)), xb = Math.min(w - 1, Math.round(x1 - 2.5 * sp)); // (a clef change sits just before the barline)
+      const xa = Math.max(0, Math.round(x0 + (b.start ? 7 : 1.2) * sp)), xb = Math.min(w - 1, Math.round(x1 - 2.5 * sp)); // (a clef change sits just before the barline)
       let dark = 0, n = 0;
+      if (xb - xa < 2 * sp) return 1; // nothing left to look at: not a rest
       for (let y = ya; y <= yb; y++) {
         if (lineRows.has(y)) continue;
         for (let x = xa; x <= xb; x++) { n++; if (g[y * w + x] < DARK) dark++; }

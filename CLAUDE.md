@@ -18,10 +18,33 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · **1.0** (App Store launch: calibration removed, coherence check; iPad build 16; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · **1.0** (App Store launch: calibration removed, coherence check; iPad build 16) · 1.0.0.1 (the owner's 1.0 test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad 1.0 build 17; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.0.0.1 (the owner's 1.0 test, iPad 1.0 build 17, 2026-12-03):** a whole practice session on the Henle Schumann in two
+  Voice Memos (20 + 23 min, scratchpad `v10/`; never commit). Owner: much better than before, follows 60–70%, still gets
+  lost (a missed turn when that's near a page's end), jumps elsewhere, highlights the wrong bar or something that isn't
+  a bar; page 1's seven bars of rest after the opening didn't turn; the trill in bar 456 isn't heard. Replay
+  (`v10/follow10.mjs`: the whole memo through the follower, judged every 2 s against Basic Pitch notes matched to the
+  reading's bars, either of two near-equal places accepted): **57.8% right** (part 1 66.6%, part 2 48.6%; wrong 34%,
+  mostly far places, not following 8%). Found and fixed: **no rest bar was ever found on the Henle** (`pianistStaves`
+  only knew another edition's four-staff lines; this PDF's reading has stray misread parts besides Solo): now a single
+  kept two-staff part whose earlier parts are all strays (< 2% of the notes, `keptOnTop`) takes the top pair of a
+  four-staff line; and a line's first bar (clef, key) never counted as a rest: `staffInkInBoxes` skips 7 spaces for
+  boxes that start a line (`start`). 37 rest bars on 10 pages, none wrong by eye (page 1: bars 5–11). **Page 30 boxed
+  staff by staff** (the reading broke it into 8 lines for 4): `measuresFlat` returns null when the page's joined lines
+  are fewer than the file's and all of one size, so the caller boxes by count. **Stuck** (part 2, 820–836 s: bar 344 for
+  16 s while the pianist went back to 329; a held chord in the reading fit well enough for `trackingWell`, which blocks
+  every jump): follower `stalled()` (moved < `stallShare` 0.2 of the time in the last `stallSeconds` 4 s of playing,
+  `stallTrail`) lifts that block in `checkForJump`. New memos 57.8 → 58.7%, old memo 58.6 → 58.4% (2.5 s: +1.5 / −1.1;
+  6 s: +0.2); synthetic suites unchanged. `LAYOUT_VERSION` 4 (pieces re-laid when opened). **Not fixed / measured:**
+  Learn from my playing learned nothing from 20 min (part 1) and one 7 s stretch from part 2: practice tempo is uneven
+  and most stretches fail the look-alike check; loosening steadiness/length changed nothing (the look-alike guard
+  binds; not loosened). Modeling page flips at restarts: 56.9% (no help). The bar-456 trill isn't in either reading
+  (with or without pencil removal: Audiveris misses it; neither reading has a trill there). What limits following is
+  still how well the synthesized reading matches real playing (0.4–0.6 of the background): wrong places fit nearly as
+  well as the right one.
 - **1.0 (App Store launch, iPad 1.0 build 16, 2026-12-02):** the owner chose this version for the upload: version back to
   1.0 and the earlier pre-launch numbers renumbered (1.0 → 0.6.1.1, 1.0.1 → 0.6.2, 1.1 → 0.7, 1.2 → 0.8, 1.2.0.1 →
   0.8.0.1). **Calibration removed** (owner's decision): Settings group, card, flow, `engine/fingerprint.js`,
@@ -786,7 +809,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - `store.js`: IndexedDB on the device: lessons keyed by PDF fingerprint plus page count (also `<key>|marks`,
   `<key>|practice`), the last opened PDF, the library and setlists.
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
-  `sw.js`: offline (cache `page-turner-v12`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
+  `sw.js`: offline (cache `page-turner-v13`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
 - `reader.js`: Read the music for me (see 0.6), `readNumbers` (0.6.2). `server/`: the reading server. `site/`: the website atlas619.com.

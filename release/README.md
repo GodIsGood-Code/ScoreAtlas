@@ -29,9 +29,11 @@ Everything written so far for the release, and what's left. The app will launch 
    pick the team, Run). Check: the microphone permission prompt, the Bluetooth pedal, Apple Pencil, pinch to zoom,
    opening PDFs and MusicXML from Files and AirDrop, Check my notes (speed on the iPad's graphics chip), Hear the
    music, Edit pages, holding a bar (I'm here), talking while following, and that the library survives restarts.
-3. ~~Set the version to 1.0~~: done (Info.plist 1.0, **build 16**; Settings → About says 1.0). Builds 9–15 were
+3. ~~Set the version to 1.0~~: done (Info.plist 1.0, **build 17**: 1.0.0.1, following fixes from the owner's 1.0 test;
+   Settings → About says 1.0.0.1). If build 16 is already submitted, it can stay: 17 goes up as the first update (App
+   Store version 1.0.1), or, if 16 is still waiting for review, it can be swapped for 17. Builds 9–15 were
    numbered 1.0–1.2 before launch and renumbered 0.6.1.1–0.8.0.1; if App Store Connect already has a draft version
-   with another number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching build 16.
+   with another number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching the build.
 4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.ipad`), paste the texts from
    `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →

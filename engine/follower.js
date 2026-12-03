@@ -73,6 +73,12 @@ export const FOLLOW_SETTINGS = {
   jumpDistance: 2, // seconds: closer than this is not a jump
   racePace: 1.2, // page turns wait while the tracking moves this much faster than the pianist's pace of the last seconds
   lostAfter: 1.5, // seconds of poor matching before looking up the whole piece again
+  // Stuck: the tracker hasn't moved on (less than this share of the time played) for this many seconds of playing,
+  // while it still fits "well" (a held chord in the written music fits a lot of playing): it no longer counts as
+  // tracking well for the jump check, so a clearly better place elsewhere can win (1.0 test: bar 344 held for 16 s
+  // while the pianist went back to bar 329)
+  stallSeconds: 4,
+  stallShare: 0.2,
 };
 
 // frames: features recorded while teaching. turns: [{ frame, page }] where frame indexes into frames.
@@ -391,6 +397,7 @@ export class Follower {
     this.recent = []; // what was played before the pause may be from somewhere else
     this.history = [];
     this.trail = []; // ... and the pace may be different
+    this.stallTrail = [];
     this.expectJump = true;
     this.vote = null;
     if (this.status === "following") this.holdTurns = true;
@@ -423,6 +430,8 @@ export class Follower {
     this.position = bestJ;
     (this.trail ||= []).push(bestJ); // recent positions, to notice the tracking racing ahead
     if (this.trail.length > 3 * FRAME_RATE) this.trail.shift();
+    (this.stallTrail ||= []).push(bestJ); // (a longer memory of the same, for stalled())
+    if (this.stallTrail.length > Math.round(((this.cfg.stallSeconds || 0) + 0.5) * FRAME_RATE)) this.stallTrail.shift();
     this.recentCost = this.recentCost * 0.92 + 0.08 * this.cost(frame, bestJ);
     // How well this sound fits a random moment of the piece (a yardstick for recentCost)
     let typical = 0;
@@ -496,6 +505,16 @@ export class Follower {
     }
     this.verdict = { ok, until: this.clock + this.frames.searchEvery };
     return ok;
+  }
+
+  // Has the tracker stood (nearly) still through the last few seconds of playing? (see stallSeconds)
+  stalled() {
+    const n = Math.round((this.cfg.stallSeconds || 0) * FRAME_RATE), tr = this.stallTrail;
+    if (!n || !tr || tr.length <= n || this.recent.length < Math.min(n, this.frames.query)) return false; // (recent: the last 2.5 s)
+    let sounding = 0;
+    for (const f of this.recent) if (f.sounding) sounding++;
+    if (sounding < 0.8 * this.recent.length) return false;
+    return tr[tr.length - 1] - tr[tr.length - 1 - n] < this.cfg.stallShare * n;
   }
 
   // Is the tracker's own frame-by-frame match clearly better than a random moment of the piece?
@@ -757,8 +776,9 @@ export class Follower {
     }
     // Common sense: while what we hear still fits where we are, the pianist is there, however well some copy of
     // the music elsewhere fits (refrains); only a page flip by the pianist overrides that
-    if (this.trackingWell() && this.anchor && this.pageAt[this.position] === this.anchor.page) this.anchor.seen = true;
-    if (this.trackingWell() && !(this.flip && this.pageAt[this.position] !== this.flip.page)) {
+    const well = this.trackingWell() && !this.stalled();
+    if (well && this.anchor && this.pageAt[this.position] === this.anchor.page) this.anchor.seen = true;
+    if (well && !(this.flip && this.pageAt[this.position] !== this.flip.page)) {
       this.vote = null;
       this.holdTurns = false;
       this.expectJump = false;
@@ -811,6 +831,7 @@ export class Follower {
     this.reach = j;
     this.position = j;
     this.trail = [];
+    this.stallTrail = [];
     this.recentCost = 0.2;
     this.lostRun = 0;
     this.streak = 0;
