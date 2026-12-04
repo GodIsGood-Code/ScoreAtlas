@@ -8,8 +8,14 @@
 // pause a restart anywhere is more likely, and the page the pianist is looking at (plus the first bars of the next
 // one) more likely still.
 //
-// Measured on the owner's whole-session Schumann memos (1.0 test, 43 min of practice): the follower's place right
-// 58.7% → see CLAUDE.md for the numbers that went with the shipped settings.
+// The follower (follower.js, `belief`) still tracks note by note and keeps its common-sense rules; the belief only moves
+// it somewhere else when that place has become far likelier than where it is, the last seconds fit there clearly
+// better, and the usual page rules allow it (beliefAssist). Measured on the owner's whole-session Schumann memos
+// (43 min of practice, 1.0 test): the right bar 58.7% → 64.9% of the time (each half better: 66.3 → 71.6, 50.8 →
+// 57.8); the earlier Schumann memo, never tuned on: 58.4% → 62.2%; synthetic suites unchanged. Letting the belief
+// decide alone was a little better on the memos (66.8%) but hopped between identical copies of the music (run-throughs
+// 24/24 → 11/24). The page prior (pageB/nextB, the owner's "this page and the start of the next") made no measurable
+// difference (64.3–65.5% for 0, 10 and 100), nor did narrowing the page anchor to it.
 
 import { FRAME_RATE } from "./features.js";
 

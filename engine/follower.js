@@ -82,11 +82,12 @@ export const FOLLOW_SETTINGS = {
   stallShare: 0.2,
   // Several guesses kept alive (engine/belief.js): when set, where the pianist is comes from a belief over every place,
   // updated twice a second from the search, instead of single lookups (lookUp/checkForJump). null: the old way.
-  belief: {},
+  belief: {}, // settings over BELIEF_SETTINGS
   beliefStart: 0.5, // confidence (share of the belief near the likeliest place) to start following there ...
   beliefJump: 0.5, // ... and to move there while following somewhere else ...
   beliefVotes: 1, // ... in this many updates in a row
-  beliefHold: 0, // following, with the belief under this and the tracker not fitting well: stop showing a place
+  beliefHold: 0, // following, with the belief under this and the tracker not fitting well: stop showing a place (tried:
+  // 0.3 and 0.5 lowered the right bar 65.5% → 63.2–63.8% without fewer wrong ones; off)
   beliefAssist: true, // the old lookups still decide; the belief only adds moves where it is clearly surer ...
   beliefRatio: 4, // ... the belief near its likeliest place this many times the belief near where we are ...
   beliefFit: 0.9, // ... and the last seconds fitting there at least this much better than where we are (copies never do)
@@ -387,13 +388,14 @@ export class Follower {
     if (this.status === "following") this.track(frame);
     this.steady = this.status === "following" && this.trackingWell() ? (this.steady || 0) + 1 : this.status === "following" ? this.steady || 0 : 0;
     this.sinceLookup++;
-    if (this.belief) {
-      if (frame.sounding) { this.belief.tick(); this.sinceBelief++; }
-      if (this.sinceBelief >= this.belief.cfg.every * FRAME_RATE && this.enoughToLookUp()) this.beliefStep();
-    }
-    if (this.belief && !this.cfg.beliefAssist) { /* the belief decides alone */ }
-    else if (this.status === "searching" && this.sinceLookup >= F.searchEvery) this.lookUp();
-    else if (this.status === "following" && this.sinceLookup >= F.checkEvery) this.checkForJump();
+    // The belief is updated with the same search as the lookups (one search, not two): after a check while following,
+    // after a lookup (every `every` seconds of playing) while searching
+    const B = this.belief;
+    if (B && frame.sounding) { B.tick(); this.sinceBelief++; }
+    const due = (share) => B && this.sinceBelief >= share * B.cfg.every * FRAME_RATE && this.enoughToLookUp();
+    if (B && !this.cfg.beliefAssist) { if (due(1)) this.beliefStep(); }
+    else if (this.status === "searching" && this.sinceLookup >= F.searchEvery) { this.lookUp(); if (due(1)) this.beliefStep(); }
+    else if (this.status === "following" && this.sinceLookup >= F.checkEvery) { this.checkForJump(); if (due(0.5)) this.beliefStep(); }
     this.turnOnTempo();
     return this.state();
   }
@@ -521,7 +523,7 @@ export class Follower {
     if (this.verdict && this.verdict.until > this.clock) return this.verdict.ok;
     let ok = true;
     if (this.enoughToLookUp()) {
-      const { row, background } = this.searcher.search(this.recent);
+      const { row, background } = this.searchRecent();
       ok = this.searcher.costNear(row, this.position, this.frames.jump) <= this.limits(this.position).turnRatio * background;
     }
     this.verdict = { ok, until: this.clock + this.frames.searchEvery };
@@ -664,7 +666,7 @@ export class Follower {
   lookUp() {
     if (!this.enoughToLookUp()) return;
     this.sinceLookup = 0;
-    let { candidates, background, row } = this.searcher.search(this.recent);
+    let { candidates, background, row } = this.searchRecent();
     this.lastSearch = { row, background };
     let pick = this.choose(candidates, background);
     let strong = pick && candidates[0].cost <= this.limits(candidates[0].frame).strongRatio * background;
@@ -766,11 +768,20 @@ export class Follower {
     else this.pending = { ...pick, clock: this.clock };
   }
 
+  // The search of the recent playing, shared by everything that needs it at this moment
+  searchRecent() {
+    const c = this.searchCache;
+    if (c && c.clock === this.clock && c.n === this.recent.length) return c.result;
+    const result = this.searcher.search(this.recent);
+    this.searchCache = { clock: this.clock, n: this.recent.length, result };
+    return result;
+  }
+
   // Update the belief with a search of the recent playing, and act on it (see belief in FOLLOW_SETTINGS)
   beliefStep() {
     this.sinceBelief = 0;
     const cfg = this.cfg, F = this.frames;
-    const { row, background } = this.searcher.search(this.recent);
+    const { row, background } = this.searchRecent();
     if (!row) return;
     this.lastSearch = { row, background };
     const est = this.belief.update(row, background);
@@ -820,7 +831,7 @@ export class Follower {
     this.sinceLookup = 0;
     if (!this.enoughToLookUp()) return;
     const F = this.frames, cfg = this.cfg;
-    const { candidates, row, background } = this.searcher.search(this.recent);
+    const { candidates, row, background } = this.searchRecent();
     const pick = this.choose(candidates, background);
     const here = this.searcher.costNear(row, this.position, F.jump);
     // Two checks in a row where what we hear doesn't fit where we are (or anywhere): we've lost the pianist
