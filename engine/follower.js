@@ -13,6 +13,7 @@
 
 import { FRAME_RATE } from "./features.js";
 import { Searcher } from "./search.js";
+import { Belief } from "./belief.js";
 
 export const FOLLOW_SETTINGS = {
   maxGap: 0.3, // seconds of silence kept; longer pauses are squeezed out of the lesson and ignored live
@@ -79,6 +80,17 @@ export const FOLLOW_SETTINGS = {
   // while the pianist went back to bar 329)
   stallSeconds: 4,
   stallShare: 0.2,
+  // Several guesses kept alive (engine/belief.js): when set, where the pianist is comes from a belief over every place,
+  // updated twice a second from the search, instead of single lookups (lookUp/checkForJump). null: the old way.
+  belief: {},
+  beliefStart: 0.5, // confidence (share of the belief near the likeliest place) to start following there ...
+  beliefJump: 0.5, // ... and to move there while following somewhere else ...
+  beliefVotes: 1, // ... in this many updates in a row
+  beliefHold: 0, // following, with the belief under this and the tracker not fitting well: stop showing a place
+  beliefAssist: true, // the old lookups still decide; the belief only adds moves where it is clearly surer ...
+  beliefRatio: 4, // ... the belief near its likeliest place this many times the belief near where we are ...
+  beliefFit: 0.9, // ... and the last seconds fitting there at least this much better than where we are (copies never do)
+  beliefWhenWell: false, // ... even while the tracker still fits well where it is
 };
 
 // frames: features recorded while teaching. turns: [{ frame, page }] where frame indexes into frames.
@@ -247,6 +259,9 @@ export class Follower {
     this.pageAt = lesson.pageAt;
     this.page = page || lesson.firstPage;
     this.searcher = new Searcher(lesson, settings);
+    this.belief = settings.belief ? new Belief(this.searcher, lesson, settings.belief) : null;
+    if (this.belief) this.belief.setPage(this.page);
+    this.sinceBelief = 0;
     this.frames = {
       maxGap: s(settings.maxGap), pause: s(settings.pause), query: s(settings.queryLength), minQuery: s(settings.minQuery),
       searchEvery: s(settings.searchEvery), checkEvery: s(settings.checkEvery), jump: s(settings.jumpDistance),
@@ -372,7 +387,12 @@ export class Follower {
     if (this.status === "following") this.track(frame);
     this.steady = this.status === "following" && this.trackingWell() ? (this.steady || 0) + 1 : this.status === "following" ? this.steady || 0 : 0;
     this.sinceLookup++;
-    if (this.status === "searching" && this.sinceLookup >= F.searchEvery) this.lookUp();
+    if (this.belief) {
+      if (frame.sounding) { this.belief.tick(); this.sinceBelief++; }
+      if (this.sinceBelief >= this.belief.cfg.every * FRAME_RATE && this.enoughToLookUp()) this.beliefStep();
+    }
+    if (this.belief && !this.cfg.beliefAssist) { /* the belief decides alone */ }
+    else if (this.status === "searching" && this.sinceLookup >= F.searchEvery) this.lookUp();
     else if (this.status === "following" && this.sinceLookup >= F.checkEvery) this.checkForJump();
     this.turnOnTempo();
     return this.state();
@@ -393,6 +413,7 @@ export class Follower {
   }
 
   afterPause() {
+    if (this.belief) this.belief.restart(false);
     this.steady = 0; // a stop ends a run-through
     this.recent = []; // what was played before the pause may be from somewhere else
     this.history = [];
@@ -531,6 +552,7 @@ export class Follower {
     // found elsewhere after playing on the anchor's page: the pianist has moved on (the anchor only guards the page
     // they meant to start from, or turned to, until the music has been heard there)
     if (why === "jump" && this.anchor && this.anchor.seen && Math.abs(page - this.anchor.page) > 1) this.anchor = null;
+    if (this.belief) this.belief.setPage(page);
     if (this.onTurn) this.onTurn(page, why);
   }
 
@@ -744,6 +766,55 @@ export class Follower {
     else this.pending = { ...pick, clock: this.clock };
   }
 
+  // Update the belief with a search of the recent playing, and act on it (see belief in FOLLOW_SETTINGS)
+  beliefStep() {
+    this.sinceBelief = 0;
+    const cfg = this.cfg, F = this.frames;
+    const { row, background } = this.searcher.search(this.recent);
+    if (!row) return;
+    this.lastSearch = { row, background };
+    const est = this.belief.update(row, background);
+    this.beliefEst = est;
+    if (!est) return;
+    // (only where the last seconds fit well enough to be the piece at all: noodling fits nowhere)
+    const good = (j) => { const c = this.searcher.costNear(row, j, F.jump); return c <= this.limits(j).goodRatio * background && c <= cfg.goodCost; };
+    if (this.status === "searching") {
+      if (est.conf >= cfg.beliefStart && good(est.frame)) this.moveTo(est.frame);
+      return;
+    }
+    if (this.status !== "following") return;
+    // (the same bar in another section, e.g. one learned from the pianist's playing, is not somewhere else)
+    const pl = this.lesson.played, sameBar = pl && pl[est.frame] >= 0 && pl[this.position] >= 0 && Math.abs(pl[est.frame] - pl[this.position]) <= 1;
+    const far = !sameBar && (Math.abs(est.frame - this.position) > F.jump || this.lesson.startOf[est.frame] !== this.lesson.startOf[this.position]);
+    const here = cfg.beliefAssist ? this.belief.massNear(this.searcher.coarseIndex(this.position)) : 0;
+    const cEst = this.searcher.costNear(row, est.frame, F.jump), cHere = this.searcher.costNear(row, this.position, F.jump);
+    const fits = !cfg.beliefAssist || (cEst <= cfg.beliefFit * cHere && cHere - cEst >= this.limits(est.frame).jumpMargin);
+    const free = cfg.beliefWhenWell || !this.trackingWell() || this.stalled();
+    // (the page the pianist turned to or started from holds as it does for lookups: see leavesAnchor)
+    const stays = () => cfg.beliefAssist && !!this.leavesAnchor({ frame: est.frame, cost: cEst }, row, background);
+    const gap = Math.abs(this.pageAt[est.frame] - this.page);
+    const otherPage = gap > 0 && !(this.flip && this.pageAt[est.frame] === this.flip.page) && !(this.expectJump && gap === 1);
+    // (... nor to another page while a place on the page showing fits about as well: the same rule as choose())
+    const copyOnPage = () => {
+      if (!cfg.beliefAssist || !otherPage) return false;
+      let best = Infinity;
+      for (let c = 0; c < row.length; c++) if (this.pageAt[this.searcher.endFrame[c]] === this.page && row[c] < best) best = row[c];
+      return best <= Math.max(cEst * cfg.pageAmbiguity, cEst + 2 * this.limits(est.frame).alikeMargin);
+    };
+    if (far && free && est.conf >= cfg.beliefJump && here * cfg.beliefRatio < est.conf && fits && good(est.frame) && !stays() && !copyOnPage()) {
+      const v = this.bVote, agrees = v && Math.abs(est.frame - v.frame) <= 2 * F.jump + (this.clock - v.clock) * 3;
+      this.bVote = { frame: est.frame, clock: this.clock, count: agrees ? v.count + 1 : 1 };
+      if (this.bVote.count >= cfg.beliefVotes) { this.bVote = null; this.moveTo(est.frame); }
+      return;
+    }
+    this.bVote = null;
+    if (!far) { this.holdTurns = false; this.expectJump = false; }
+    if (cfg.beliefHold && est.conf < cfg.beliefHold && !this.trackingWell()) {
+      this.lostAt = { position: this.position, clock: this.clock, pace: this.pace(), runThrough: this.inRunThrough };
+      this.status = "searching";
+    }
+  }
+
   // We think we know where the pianist is: check that nowhere else fits much better
   checkForJump() {
     this.sinceLookup = 0;
@@ -875,6 +946,7 @@ export class Follower {
   // The pianist turned a page by hand
   pianistTurned(page) {
     this.page = page;
+    if (this.belief) { this.belief.setPage(page); this.belief.restart(true); }
     this.steady = 0;
     // the pianist has shown us where they are: stay on that page (or next to it) unless the music clearly says otherwise
     this.anchor = { page, until: this.clock + this.frames.anchor };
