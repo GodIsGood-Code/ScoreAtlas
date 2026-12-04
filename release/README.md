@@ -29,11 +29,11 @@ Everything written so far for the release, and what's left. The app will launch 
    pick the team, Run). Check: the microphone permission prompt, the Bluetooth pedal, Apple Pencil, pinch to zoom,
    opening PDFs and MusicXML from Files and AirDrop, Check my notes (speed on the iPad's graphics chip), Hear the
    music, Edit pages, holding a bar (I'm here), talking while following, and that the library survives restarts.
-3. ~~Set the version to 1.0~~: done (Info.plist 1.0, **build 17**: 1.0.0.1, following fixes from the owner's 1.0 test;
-   Settings → About says 1.0.0.1). If build 16 is already submitted, it can stay: 17 goes up as the first update (App
-   Store version 1.0.1), or, if 16 is still waiting for review, it can be swapped for 17. Builds 9–15 were
-   numbered 1.0–1.2 before launch and renumbered 0.6.1.1–0.8.0.1; if App Store Connect already has a draft version
-   with another number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching the build.
+3. ~~Set the version to 1.0~~: done (Info.plist 1.0, **build 18**, 2026-12-04: following keeps several guesses alive;
+   Settings → About says 1.0). Builds 16 and 17, uploaded earlier as 1.0, were renumbered 0.8.0.2 and 0.8.0.3
+   (pre-launch); build 18 replaces them as 1.0: in App Store Connect, pick build 18 for version 1.0 (if 16 or 17 is
+   already waiting for review, remove it from review first). If App Store Connect has a draft version with another
+   number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching the build.
 4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.ipad`), paste the texts from
    `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →
@@ -60,4 +60,8 @@ Everything written so far for the release, and what's left. The app will launch 
   before reading; the app reads the bar numbers printed on the pianist's pages; pages turn during rests at a page's end.
 - Following (0.7–0.8): Learn from my playing, talking ignored, I'm here (hold a bar), picking up where you left off,
   run-throughs, misread notes corrected from your playing (strictly); pencil marks taken out before reading.
-- 1.0 (this upload): calibration (tried in 0.8) removed, and every document checked against the app.
+- 0.8.0.2–0.8.0.3: calibration (tried in 0.8) removed; fixes from a whole practice session (rest turns on two-piano
+  scores, stuck following, boxes on badly read pages).
+- 1.0 (this upload, build 18): following keeps several guesses about where you are alive and moves only when one
+  clearly wins (on a 43-minute practice recording the right bar 58.7% → about 65% of the time), and every document checked
+  against the app.

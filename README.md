@@ -11,7 +11,8 @@ Sheet music on the iPad that turns its own pages by listening to you play.
 - **Teach:** play a piece, or any section of it, turning pages yourself. The app remembers how it sounds and where
   you turned. Teach more sections whenever you like; they add up, and re-teaching a section replaces it.
 - **Follow:** play it again and the app turns the pages for you. Start anywhere: it finds where you are and keeps
-  up when you stop, repeat a few bars, go back or skip ahead. Talking doesn't move the page; press and hold a bar to
+  up when you stop, repeat a few bars, go back or skip ahead (it keeps several guesses about where you are and settles
+  on the one your playing keeps confirming). Talking doesn't move the page; press and hold a bar to
   say where you are; next time it picks up where you stopped. In a run-through it expects you to keep going.
 - **Learn from my playing:** passages you play smoothly twice, at a place the sheet music confirms, are kept, so
   following matches your own piano there. Notes the reader got wrong are corrected when your playing shows it every

@@ -3640,7 +3640,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // How the bar boxes are found on the pages. Raise it when that improves: a piece whose boxes were found by an older
 // version gets them found again (with its sheet music and options) the next time it's opened.
 // 2 (0.6.0.3): hole punches and stamps in the margin, tilted scans, staves grouped by the line joining them.
-const LAYOUT_VERSION = 4; // 3 (0.6.2): curved scans straightened, systems by their joining line, rest bars, printed bar numbers; 4 (1.0.0.1): rests found in a reading of the pianist's own two-piano PDF and in the first bar of a line, a reading with too many lines boxed by the picture
+const LAYOUT_VERSION = 4; // 3 (0.6.2): curved scans straightened, systems by their joining line, rest bars, printed bar numbers; 4 (0.8.0.3): rests found in a reading of the pianist's own two-piano PDF and in the first bar of a line, a reading with too many lines boxed by the picture
 async function relayout(key) {
   const sec = scoreSectionOf();
   const recal = !!(sec && sec.scoreFile && sec.voiceTag); // made with a calibration (tried in 0.8): the standard sound again

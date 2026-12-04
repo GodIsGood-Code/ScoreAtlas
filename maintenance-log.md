@@ -17,10 +17,9 @@ anything personal here. Only versions, numbers, pass/fail, and decisions.
     as a repository fixes the build.
 - **Reader version 8** since 2026-12-01 (pages have pencil marks taken out before Audiveris reads them). Checked live
   that day: Warm-ups 59 of 64 bars in 57 s, same as before.
-- **App version 1.0** (build 16) is what goes to the App Store (renumbered on 2026-12-02; earlier builds were
-  pre-launch). Calibration was removed from the app. **1.0.0.1** (build 17, 2026-12-03): following fixes from the
-  owner's 1.0 test (rest turns on two-piano scores, stuck following, boxes on badly read pages). App Store version
-  stays 1.0 if build 16 hasn't gone out; otherwise 17 is the 1.0.1 update.
+- **App version 1.0** is what goes to the App Store: **build 18** (2026-12-04, following keeps several guesses alive).
+  The builds called 1.0 (16) and 1.0.0.1 (17) before it were renumbered 0.8.0.2 and 0.8.0.3 (pre-launch), like the
+  earlier pre-launch builds on 2026-12-02. Calibration was removed from the app.
 - **Test environment:** `tests/reader-server.mjs` needs `tesseract-ocr` installed (apt), or its bar-number test fails.
 
 ## Runs

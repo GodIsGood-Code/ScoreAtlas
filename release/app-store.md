@@ -1,6 +1,6 @@
 # ScoreAtlas: App Store listing for 1.0 (final, ready to paste)
 
-Everything App Store Connect asks for, written and checked against Apple's length limits (checked again for 1.0 on 2026-12-02:
+Everything App Store Connect asks for, written and checked against Apple's length limits (checked again for 1.0 on 2026-12-04:
 subtitle 29/30, promotional text 152/170, description 3973/4,000, keywords 94/100). The screenshots are in
 `release/screenshots/` (see the end). Change anything you like.
 

@@ -10,7 +10,8 @@ language; the owner tests on their iPad and reports back.
 0.1 was the very first version. Each release adds, by its biggest change: **0.1** for a big change (like Teach, or
 following straight from the sheet music), **0.0.1** for a smaller addition (like the metronome), **0.0.0.1** for bug fixes
 and UI remaps. The App Store launch is **1.0** (owner, 2026-12-02: the numbers that had jumped to 1.0–1.2.0.1 before
-the app was on the store were renumbered as 0.6.1.1–0.8.0.1, and what's uploaded is 1.0). Shown in Settings → About (the top bar's tag and "What's new" were removed for 1.0); the iPad
+the app was on the store were renumbered as 0.6.1.1–0.8.0.1; owner, 2026-12-04: the next upload is 1.0 again, so the
+releases called 1.0 (build 16) and 1.0.0.1 (build 17) became 0.8.0.2 and 0.8.0.3). Shown in Settings → About (the top bar's tag and "What's new" were removed for 1.0); the iPad
 app's version is set in `native/ios/App/App/Info.plist` (`CFBundleShortVersionString`, and `CFBundleVersion`, the build
 number: raise it for every upload; App Store versions allow at most three numbers, so a fix-only 0.x.y.z release keeps
 the iPad app at 0.x.y with a higher build number). Never edit `project.pbxproj` for versions: Xcode writes the owner's
@@ -18,11 +19,39 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · **1.0** (App Store launch: calibration removed, coherence check; iPad build 16) · 1.0.0.1 (the owner's 1.0 test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad 1.0 build 17; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · **1.0** (App Store launch: several guesses kept alive while following; iPad 1.0 build 18; current). The "Test N" entries below are those releases.
 
 ## Status
 
-- **1.0.0.1 (the owner's 1.0 test, iPad 1.0 build 17, 2026-12-03):** a whole practice session on the Henle Schumann in two
+- **1.0 (App Store launch, iPad 1.0 build 18, 2026-12-04):** the owner asked for general fixes to following (not
+  per-piece ones), to test solutions 1–4 from the diagnosis (5, a trained model, saved for later), and their idea of
+  weighing the page showing and the first bars of the next page more. Judged on both whole-session memos (`v10/`,
+  scratchpad; 666 moments, both halves reported) plus the old Schumann memo (never tuned on) and all synthetic suites.
+  **Shipped, solution 1: several guesses kept alive** (`engine/belief.js`, follower `belief`): a probability for every
+  coarse place, updated every 0.5 s of playing from the same 2.5 s search the lookups use (`searchRecent`, one search
+  per frame shared): moves forward at 0.3–3x the written pace, 0.2% may jump anywhere (60% after a pause, toward the
+  page showing), multiplied by exp(−(cost/background)/0.1). The old lookups still decide (`beliefAssist`); the belief
+  adds a move only when its place holds ≥ 0.5 of the belief and ≥ 4x the belief near where the follower is, is far
+  (not the same played bar), the last seconds fit there ≥ 10% and `jumpMargin` better, the fit is good, the tracker is
+  not tracking well (or stalled), the page anchor allows it and no copy on the page showing is within `pageAmbiguity`.
+  Whole memos 58.7% → **64.9%** right (part 1 66.3 → 71.6, part 2 50.8 → 57.8); with simulated page flips 58.9 → 64.6;
+  old memo 58.4 → 62.2; by time since a restart: 0–4 s 46 → 50%, 6–10 s 58 → 69%, 12–30 s 68 → 77%. Synthetic suites
+  unchanged (24/24; 44/45 31/32 0 stray; 14/14; rondo 42/42, highlight 98%; score 34/34; learn 12/12); work per second
+  of music about 27 ms (old 26). Letting the belief decide alone: 66.8% on the memos but identical copies hopped
+  (run-throughs 11/24): not shipped. **The owner's page idea**: the page anchor already does a broader version (the page
+  turned to, and the pages beside it, hold for 30 s); weighing this page and the next page's first 4 bars in the belief
+  (`pageB`/`nextB` 0, 10, 100; next 30) or narrowing the anchor to them: 64.3–65.5% either way, no measurable effect
+  (kept at 10, harmless). Flips don't help the first 4 s after a restart (47% with, 50% without): the first look is
+  limited by how alike the music sounds, not by which page. **Not shipped:** solution 2, learning within a session
+  (`v10/learn10.mjs`, 120 s sessions): with the usual guards it learns nothing (part 1) or one 7 s stretch; loosened
+  guards learned more (+1.2 / +0.6 within the session) but the next session got worse (part 2 57.8 → 51.7%: a look-alike
+  learned); solution 3, hide unsure guesses (`beliefHold` 0.3/0.5): right 65.5 → 63.2/63.8%, wrong 28.5 → 29.3/29.7%
+  (hiding cost right places, not wrong ones); solution 4, doubtful bars counting less (`TRUST` 0.7/0.5): 62.8/60.2%.
+  Speed (`tests/speed.cjs`, CPU 6x slower): listening keeps up, following busy 12% of the time, longest task 0.21 s
+  (without the belief 11%, 0.16 s; 0.5.4.2 measured under 1%: the checks added since 0.7 cost the rest).
+  sw.js cache v14 (`engine/belief.js` in the list: follower.js imports it). Version back to 1.0 (owner): the builds
+  called 1.0 (16) and 1.0.0.1 (17) renumbered 0.8.0.2 and 0.8.0.3.
+- **0.8.0.3 (the owner's whole-session test, iPad 1.0 build 17, 2026-12-03; was called 1.0.0.1):** a whole practice session on the Henle Schumann in two
   Voice Memos (20 + 23 min, scratchpad `v10/`; never commit). Owner: much better than before, follows 60–70%, still gets
   lost (a missed turn when that's near a page's end), jumps elsewhere, highlights the wrong bar or something that isn't
   a bar; page 1's seven bars of rest after the opening didn't turn; the trill in bar 456 isn't heard. Replay
@@ -45,7 +74,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   (with or without pencil removal: Audiveris misses it; neither reading has a trill there). What limits following is
   still how well the synthesized reading matches real playing (0.4–0.6 of the background): wrong places fit nearly as
   well as the right one.
-- **1.0 (App Store launch, iPad 1.0 build 16, 2026-12-02):** the owner chose this version for the upload: version back to
+- **0.8.0.2 (iPad 1.0 build 16, 2026-12-02; was called 1.0):** the owner chose this version for the upload: version back to
   1.0 and the earlier pre-launch numbers renumbered (1.0 → 0.6.1.1, 1.0.1 → 0.6.2, 1.1 → 0.7, 1.2 → 0.8, 1.2.0.1 →
   0.8.0.1). **Calibration removed** (owner's decision): Settings group, card, flow, `engine/fingerprint.js`,
   `tests/calibrate.cjs`, the exercise; `pt-calibration` cleared at start; a piece whose sheet music carries a `voiceTag`
@@ -790,6 +819,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     system's count chosen by dynamic programming over barline clarity plus a share-by-width prior.
   - `hearing.js`: the "Hearing" note display.
   - `trouble.js`: `troubleSpots(sessions, count)` and `troubleText` (see Test 16).
+  - `belief.js`: several guesses kept alive while following (see 1.0).
   - `learn.js`: Learn from my playing (see 0.7). `translate.js` (off), `autocorrect.js`, `notes.js` (tests only): see 0.8.
   - `notecheck.js`: wrong-note detection. `expectedNotes(bars, measures)` times the written notes from the bar entry
     times; `checkNotes(expected, heard)`: written and heard chords lined up by dynamic programming (`alignTimes`, so
@@ -809,7 +839,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - `store.js`: IndexedDB on the device: lessons keyed by PDF fingerprint plus page count (also `<key>|marks`,
   `<key>|practice`), the last opened PDF, the library and setlists.
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
-  `sw.js`: offline (cache `page-turner-v13`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
+  `sw.js`: offline (cache `page-turner-v14`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
 - `reader.js`: Read the music for me (see 0.6), `readNumbers` (0.6.2). `server/`: the reading server. `site/`: the website atlas619.com.
