@@ -105,7 +105,7 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  $
   await page.waitForFunction(() => window.pageTurner && window.pageTurner.audioTime > 0.5, null, { timeout: 5000 }).catch(() => {});
   check('Check microphone starts listening', (await page.getAttribute('#micBtn', 'aria-pressed')) === 'true' && (await page.evaluate(() => window.pageTurner.audioTime)) > 0.5, await page.textContent('#earNote').catch(() => ''));
   let heard = '';
-  for (let i = 0; i < 40 && !/^C · E · G$/.test(heard); i++) {
+  for (let i = 0; i < 100 && !/^C · E · G$/.test(heard); i++) { // up to 10 s: a slow test machine can take 5–6 s
     await page.waitForTimeout(100);
     heard = await page.textContent('#earHeard');
   }
