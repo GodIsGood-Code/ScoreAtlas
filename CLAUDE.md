@@ -744,7 +744,7 @@ is built with the Personal Team selected), so the paid team (the owner's dad's i
 CHEN"; the owner is an Admin there, and his dad's Apple ID is signed in to Xcode for signing) couldn't register them.
 Always build with the dad's team selected. Xcode's Distribute App button did nothing on the owner's Mac (Validate
 worked); build 18 was uploaded from Terminal with `xcodebuild -exportArchive` and an ExportOptions.plist (method
-app-store-connect, destination upload, signingStyle automatic, `-allowProvisioningUpdates`). The owner changed it in Xcode's Signing tab; `project.pbxproj` in the repository
+app-store-connect, destination upload, signingStyle automatic, `-allowProvisioningUpdates`). Submitted for App Review on 2026-12-09. The owner changed it in Xcode's Signing tab; `project.pbxproj` in the repository
 still says the old one: don't edit it (the owner's local copy has their changes; see Versions). Capacitor configs,
 release docs and the daily maintenance task use the new ID; the document type `com.atlas619.scoreatlas.bundle` stays.
 
