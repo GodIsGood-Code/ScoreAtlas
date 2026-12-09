@@ -18,6 +18,7 @@ def site_page(title, desc, body, eyebrow="ScoreAtlas"):
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#14110e">
+<meta name="apple-itunes-app" content="app-id=6844851225">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="site.css">

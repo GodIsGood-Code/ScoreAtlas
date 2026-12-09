@@ -34,7 +34,8 @@ Everything written so far for the release, and what's left. The app will launch 
    (pre-launch); build 18 replaces them as 1.0: in App Store Connect, pick build 18 for version 1.0 (if 16 or 17 is
    already waiting for review, remove it from review first). If App Store Connect has a draft version with another
    number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching the build.
-4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.app`), paste the texts from
+4. ~~Fill in App Store Connect~~: done (2026-12-08/09; build 18 uploaded from Terminal with `xcodebuild -exportArchive`
+   because Distribute App did nothing). For the record: create the app (bundle ID `com.atlas619.scoreatlas.app`), paste the texts from
    `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →
    Archive → Distribute App), and submit for review (usually a day or two).

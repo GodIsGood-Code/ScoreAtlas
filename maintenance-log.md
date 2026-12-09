@@ -116,3 +116,8 @@ anything personal here. Only versions, numbers, pass/fail, and decisions.
 - Tests: all pass (tesseract-ocr already installed).
 - Bills: nothing.
 - Audiveris: newest release still 5.11.0 (already tested); nothing to do.
+- Later the same day (by hand): **live on the App Store** (id6844851225, 1.0 build 18, `com.atlas619.scoreatlas.app`).
+  From now on, check reviews at https://itunes.apple.com/us/rss/customerreviews/id=6844851225/sortby=mostrecent/json.
+  Site: App Store buttons, Smart App Banner (`apple-itunes-app` meta) on every page. Coherence check: server 8,
+  live Warm-ups 45 s, 59 of 64 bars; all pages 200. The in-app Get the iPad app / Rate ScoreAtlas buttons (Settings →
+  About) reach iPad users with the next upload (build 19).
