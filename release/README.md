@@ -40,8 +40,8 @@ Everything written so far for the release, and what's left. The app will launch 
    Archive → Distribute App), and submit for review (usually a day or two).
 5. **Optional: TestFlight** first, to let a friend or teacher try the build before the public release.
 6. **The server must be running** during Apple's review (the reviewer may try Read the music).
-7. After approval: change the website's "Coming soon to the App Store" button to the App Store link (Claude does
-   this once the link exists).
+7. Done (2026-12-09): live at https://apps.apple.com/us/app/scoreatlas/id6844851225; the website, support page and
+   README link to it.
 8. The Mac helper (`mac/`) is no longer needed now that the app reads music itself; it stays in the project but is no
    longer mentioned in the app or the support page.
 

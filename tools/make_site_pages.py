@@ -26,7 +26,7 @@ def site_page(title, desc, body, eyebrow="ScoreAtlas"):
 <header class="top solid">
   <div class="wrap">
     <a class="brand" href="./"><img src="img/icon-192.png" alt="" width="36" height="36">ScoreAtlas</a>
-    <nav aria-label="Site"><a href="./#features">Features</a><a href="support.html">Support</a><a class="pill" href="https://godisgood-code.github.io/ScoreAtlas/">Try it</a></nav>
+    <nav aria-label="Site"><a href="./#features">Features</a><a href="support.html">Support</a><a class="pill" href="https://apps.apple.com/us/app/scoreatlas/id6844851225">Get the app</a></nav>
   </div>
 </header>
 <div class="docpage">
@@ -134,8 +134,8 @@ it may download its own updated files. These requests contain no information abo
 """
 
 SUPPORT = f"""<h1>Support</h1>
-<p>ScoreAtlas shows your sheet music on iPad and turns the pages by listening to you play. Inside the app, tap View and then Help
-for a full guide.</p>
+<p>ScoreAtlas shows your sheet music on iPad and turns the pages by listening to you play. Get it free on the
+<a href="https://apps.apple.com/us/app/scoreatlas/id6844851225">App Store</a>. Inside the app, tap View and then Help for a full guide.</p>
 
 <h2>Common questions</h2>
 <details><summary>How do I get a piece ready to follow?</summary>
