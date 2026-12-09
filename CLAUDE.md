@@ -51,6 +51,16 @@ Team into it, and their local copy then conflicts with our changes when they pul
   (without the belief 11%, 0.16 s; 0.5.4.2 measured under 1%: the checks added since 0.7 cost the rest).
   sw.js cache v14 (`engine/belief.js` in the list: follower.js imports it). Version back to 1.0 (owner): the builds
   called 1.0 (16) and 1.0.0.1 (17) renumbered 0.8.0.2 and 0.8.0.3.
+- **Solution 5 tried after 1.0 (2026-12-09), not shipped:** a small learned comparison trained on real pianos (MAESTRO
+  v3, about 35 h read by HTTP range requests, augmented with filters, reverb, noise; the app's FeatureExtractor with
+  `keepEnergy`): an audio encoder (5 frames of the 76 pitch energies → MLP 192/96 → 11-d unit vector) and a score encoder
+  (per pitch: held, just struck, age, released, from the written notes → same size), trained contrastively (InfoNCE,
+  OMR-like errors added to the notes); the vector replaced the chroma of score sections and of live frames, with a
+  constant 12th part so costs keep the chroma's scale (`a` 0.5–0.7; without it the follower's fixed costs misfired:
+  42.6%). Whole memos 64.9% → 67.7% at best (a 0.5; part 1 71.6 → 72.1, part 2 57.8 → 63.1), but the old Schumann memo
+  (never tuned on) 62.2% → 58.4% (a 0.6: 61.6%); single frames are told apart worse than by chroma (right/background
+  0.21 vs 0.15). Not clearly better, so not shipped. Score embeddings with a sparse first layer: 3.5 s for the whole
+  concerto (section build 19 s). Tools and models only in the scratchpad (`sol5/`).
 - **0.8.0.3 (the owner's whole-session test, iPad 1.0 build 17, 2026-12-03; was called 1.0.0.1):** a whole practice session on the Henle Schumann in two
   Voice Memos (20 + 23 min, scratchpad `v10/`; never commit). Owner: much better than before, follows 60–70%, still gets
   lost (a missed turn when that's near a page's end), jumps elsewhere, highlights the wrong bar or something that isn't
