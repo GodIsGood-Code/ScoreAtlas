@@ -266,7 +266,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   Coherence pass: README (version, reading/cleaner copy, no Mac helper, privacy and server links), store description
   (cleaner copy line; 3895 characters), release checklist (account and 1.0 done, 10 screenshots, after approval swap
   the website's "Coming soon to the App Store" for the App Store link). A daily scheduled task ("ScoreAtlas daily maintenance", 09:47 UTC,
-  a fresh session each day) checks feedback (App Store reviews via the iTunes lookup/RSS for `com.atlas619.scoreatlas.ipad`,
+  a fresh session each day) checks feedback (App Store reviews via the iTunes lookup/RSS for `com.atlas619.scoreatlas.app`,
   GitHub issues via REST `repos/GodIsGood-code/ScoreAtlas/...`, the owner's Gmail if the task has the connector, a web
   search), does a health checkup (`/v1/health`, a live Warm-ups reading, site and web app pages, Pages deploys, the
   quick tests) and the Audiveris check (tests a new release against the pinned one and switches `AUDIVERIS_TAG` only
@@ -737,10 +737,14 @@ Steps are numbered across phases, in order. Work through them in that order unle
 
 ### App ID (changed at the first App Store upload)
 
-The App Store app's bundle ID is **`com.atlas619.scoreatlas.ipad`**: `com.atlas619.scoreatlas` was taken by the owner's
-free Personal Team (registered when they first ran the app on their iPad), so the paid team (the owner's dad's
-individual membership, "JAMES YNG JEN CHEN"; the owner is an Admin there, and his dad's Apple ID is signed in to Xcode
-for signing) couldn't register it. The owner changed it in Xcode's Signing tab; `project.pbxproj` in the repository
+The App Store app's bundle ID is **`com.atlas619.scoreatlas.app`** (2026-12-08, build 18, the first upload that
+reached App Store Connect: there was no app record before). `com.atlas619.scoreatlas` and then
+`com.atlas619.scoreatlas.ipad` were both taken by the owner's free Personal Team (Xcode registers an ID whenever the app
+is built with the Personal Team selected), so the paid team (the owner's dad's individual membership, "JAMES YNG JEN
+CHEN"; the owner is an Admin there, and his dad's Apple ID is signed in to Xcode for signing) couldn't register them.
+Always build with the dad's team selected. Xcode's Distribute App button did nothing on the owner's Mac (Validate
+worked); build 18 was uploaded from Terminal with `xcodebuild -exportArchive` and an ExportOptions.plist (method
+app-store-connect, destination upload, signingStyle automatic, `-allowProvisioningUpdates`). The owner changed it in Xcode's Signing tab; `project.pbxproj` in the repository
 still says the old one: don't edit it (the owner's local copy has their changes; see Versions). Capacitor configs,
 release docs and the daily maintenance task use the new ID; the document type `com.atlas619.scoreatlas.bundle` stays.
 

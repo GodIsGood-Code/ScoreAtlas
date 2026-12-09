@@ -34,7 +34,7 @@ Everything written so far for the release, and what's left. The app will launch 
    (pre-launch); build 18 replaces them as 1.0: in App Store Connect, pick build 18 for version 1.0 (if 16 or 17 is
    already waiting for review, remove it from review first). If App Store Connect has a draft version with another
    number (1.0.1, 1.1, 1.2), change its number to 1.0 there (or delete it) before attaching the build.
-4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.ipad`), paste the texts from
+4. **Fill in App Store Connect**: create the app (bundle ID `com.atlas619.scoreatlas.app`), paste the texts from
    `app-store.md`, upload the 10 screenshots from `screenshots/` (in the order listed in `app-store.md`), answer the privacy (see `app-store.md`) and age (4+)
    questions, set the price to Free, upload the build from Xcode (Product →
    Archive → Distribute App), and submit for review (usually a day or two).
@@ -55,7 +55,7 @@ Everything written so far for the release, and what's left. The app will launch 
 - Read the music for me (0.6): the reading server (`server/`, Audiveris 5.9.0 in Docker, Caddy HTTPS, setup and
   self-updating scripts), the app side (`reader.js`: permission card, progress in the Piece panel and library, sheet
   music added when ready, carries on after a restart), the website (`site/`), privacy/support/terms/open-source
-  pages, app ID `com.atlas619.scoreatlas.ipad`.
+  pages, app ID `com.atlas619.scoreatlas.app`.
 - Readings of hard scans and printed bar numbers (0.6.2): the server straightens curved pages and evens out the ink
   before reading; the app reads the bar numbers printed on the pianist's pages; pages turn during rests at a page's end.
 - Following (0.7–0.8): Learn from my playing, talking ignored, I'm here (hold a bar), picking up where you left off,
