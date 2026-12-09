@@ -61,6 +61,20 @@ Team into it, and their local copy then conflicts with our changes when they pul
   (never tuned on) 62.2% → 58.4% (a 0.6: 61.6%); single frames are told apart worse than by chroma (right/background
   0.21 vs 0.15). Not clearly better, so not shipped. Score embeddings with a sparse first layer: 3.5 s for the whole
   concerto (section build 19 s). Tools and models only in the scratchpad (`sol5/`).
+- **1.1 candidates tried (2026-12-09), neither shipped** (owner picked option 1 and option A; code kept on branch
+  `claude/1.1-following`, not merged). **Old-memo baseline re-measured: the shipped 1.0 code scores 58.9%** (msnotes on
+  a clean worktree of main), not the 62.2% noted under 1.0 (a mid-1.0 setting); judge against 58.9. **Option A, the
+  trained model for searching only** (`engine/learned.js`: encoders with a constant 12th part, `flatten` carries `emb`
+  when every section has it, `Searcher` searches by `f.emb` when every query frame has one; tracking keeps the chroma):
+  whole memos / old memo at scale 0.5 68.3/55.3, 0.6 67.6/59.7, 0.65 65.8/58.1, 0.7 67.1/54.8 (base 64.9/58.9): the new
+  memos gain at every scale, the old memo is erratic and worse on average. **Option 1, look back over the session with
+  hindsight** (forward-backward of the belief over the whole session, `sol5/hind.mjs`): right place 69.7% vs 65.5%
+  forward; even at ≥ 0.9 confidence about 1 in 5 confident places are wrong, mostly copies (exposition/recapitulation
+  254 bars apart, the ending taken for bars 19–24). Fed into Learn from my playing (`sol5/learnh.mjs`, one 1500 s
+  session, both directions): 0–5 candidates, nothing or one 6 s stretch learned, following unchanged; what blocks
+  learning is uneven practice tempo (54 of ~70 stretches) and the look-alike guard, not the live path. Exact written
+  copies in the reading: 46 of 545 bars (reading errors break the recapitulation's identity), so copy-aware learning
+  wouldn't unlock it. Scratchpad notes `sol5/NOTES11.md`.
 - **0.8.0.3 (the owner's whole-session test, iPad 1.0 build 17, 2026-12-03; was called 1.0.0.1):** a whole practice session on the Henle Schumann in two
   Voice Memos (20 + 23 min, scratchpad `v10/`; never commit). Owner: much better than before, follows 60–70%, still gets
   lost (a missed turn when that's near a page's end), jumps elsewhere, highlights the wrong bar or something that isn't
