@@ -178,6 +178,8 @@ export function flatten(lesson) {
     length,
     chroma: new Float32Array(length * 12),
     onset: new Float32Array(length * 12),
+    // the trained comparison's 12 numbers per moment, used only for searching (see learned.js); every section needs them
+    emb: sections.length && sections.every((sec) => sec.emb) ? new Float32Array(length * 12) : null,
     sound: new Uint8Array(length),
     pageAt: new Int16Array(length), // the page showing at each moment while teaching
     fromScore: new Uint8Array(length), // 1 where the section was learned from sheet music
@@ -196,6 +198,7 @@ export function flatten(lesson) {
   for (const sec of sections) {
     flat.chroma.set(sec.chroma, at * 12);
     flat.onset.set(sec.onset, at * 12);
+    if (flat.emb) flat.emb.set(sec.emb, at * 12);
     flat.sound.set(sec.sound, at);
     flat.startOf.fill(at, at, at + sec.length);
     if (sec.fromScore) flat.fromScore.fill(1, at, at + sec.length);

@@ -67,24 +67,28 @@ export class Searcher {
     const L = lesson, f = this.factor;
     const starts = L.starts || [0], ends = L.ends || [L.length];
     const frame = { chroma: null, onset: null, sounding: false };
-    const parts = starts.map((start, k) => {
+    const table = (V) => starts.map((start, k) => {
       const len = ends[k] - start;
       // pad each section so its last partial group still counts
       return coarsen(Math.ceil(len / f) * f, f, (i) => {
         const j = start + Math.min(i, len - 1);
-        frame.chroma = L.chroma.subarray(j * 12, j * 12 + 12);
+        frame.chroma = V.subarray(j * 12, j * 12 + 12);
         frame.onset = L.onset.subarray(j * 12, j * 12 + 12);
         frame.sounding = L.sound[j] === 1;
         return frame;
       }, false);
     });
+    const parts = table(L.chroma), embParts = L.emb ? table(L.emb) : null;
     const M = parts.reduce((n, p) => n + p.length, 0);
     const C = { length: M, chroma: new Float32Array(M * 12), onset: new Float32Array(M * 12), sound: new Uint8Array(M) };
     this.first = new Int32Array(M); // where each coarse position's section starts (coarse index)
     this.endFrame = new Int32Array(M); // the lesson frame each coarse position ends on
     this.coarseStart = []; // per section
+    // the same with the trained comparison's numbers in place of the chroma (searches by it when the live frames have them)
+    this.coarseEmb = embParts ? { ...C, chroma: new Float32Array(M * 12) } : null;
     let at = 0;
     parts.forEach((p, k) => {
+      if (embParts) this.coarseEmb.chroma.set(embParts[k].chroma, at * 12);
       C.chroma.set(p.chroma, at * 12);
       C.onset.set(p.onset, at * 12);
       C.sound.set(p.sound, at);
@@ -126,13 +130,16 @@ export class Searcher {
   // each { frame (lesson frame where the recent playing ends), cost (average per step, lower is better) },
   // plus the cost of ending at every coarse lesson position (`row`) for costNear.
   search(frames) {
-    const { cfg, factor, coarse: C } = this;
+    const { cfg, factor } = this;
     // quiet before the playing began says nothing about where it is, but would count against places that come after
     // sound in the piece and for places after rests (and the very start of the piece has nothing before it at all)
     let lead = 0;
     while (lead < frames.length && !frames[lead].sounding) lead++;
     if (lead > 0 && frames.length - lead >= 40) frames = frames.slice(lead);
-    const Q = coarsen(frames.length, factor, (i) => frames[i], true);
+    const byEmb = this.coarseEmb && frames.length > 0 && frames.every((f) => f.emb);
+    const C = byEmb ? this.coarseEmb : this.coarse;
+    const ef = { chroma: null, onset: null, sounding: false };
+    const Q = coarsen(frames.length, factor, byEmb ? (i) => { const f = frames[i]; ef.chroma = f.emb; ef.onset = f.onset; ef.sounding = f.sounding; return ef; } : (i) => frames[i], true);
     const n = Q.length, M = C.length;
     if (n === 0 || M === 0) return { candidates: [], row: null };
     let prev = this.prev, cur = this.cur;
