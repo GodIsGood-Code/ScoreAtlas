@@ -121,3 +121,13 @@ anything personal here. Only versions, numbers, pass/fail, and decisions.
   Site: App Store buttons, Smart App Banner (`apple-itunes-app` meta) on every page. Coherence check: server 8,
   live Warm-ups 45 s, 59 of 64 bars; all pages 200. The in-app Get the iPad app / Rate ScoreAtlas buttons (Settings →
   About) reach iPad users with the next upload (build 19).
+
+### 2026-12-10
+- Feedback: none. App Store (live, 1.0): no ratings or reviews yet (us, gb, ca, au, de). The iTunes lookup by bundle ID
+  sometimes answers resultCount 0 and then 1 on the next try (Apple's cache; the app is listed): retry before reporting.
+  GitHub issues/comments: none. Gmail: nothing relevant in the last 26 h. Web search: nothing about this app.
+- Server: version 8, 0.49 s, queued 0, reading 0. Live Warm-ups reading 50 s, 59 of 64 bars. `/v1/numbers` → "185".
+- Site and web app: all 200, www redirects. Pages deploys: all succeeded.
+- Tests: all pass.
+- Bills: nothing.
+- Audiveris: newest release still 5.11.0 (already tested); nothing to do.
