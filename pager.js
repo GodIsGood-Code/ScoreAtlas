@@ -7,13 +7,12 @@ export class Pager {
    * el: the .pager element (role="slider"). opts:
    *  count(), page(), span() (pages showing at once: 1, or 2 side by side), visible() (false hides it),
    *  go(n) (go to page n), thumb(n) → Promise<canvas> (a small picture of page n), info(n) → { bars, marks: [names] },
-   *  marks() → [{ page, name }] (bookmarks, drawn as dots).
+   *  marks() → [{ page, name }] (bookmarks: their pages' dots get a ring).
    */
   constructor(el, opts) {
     this.el = el;
     this.o = opts;
     this.track = el.querySelector(".pager-track");
-    this.ticks = el.querySelector(".pager-ticks");
     this.dots = el.querySelector(".pager-dots");
     this.fill = el.querySelector(".pager-fill");
     this.knob = el.querySelector(".pager-knob");
@@ -25,7 +24,8 @@ export class Pager {
     this.target = 0; // the page the peek shows
     this.closeTimer = 0;
     this.thumbTimer = 0;
-    this.drawn = ""; // what the ticks and dots were drawn for
+    this.drawn = ""; // what the dots were drawn for
+    this.at = null; // the dot under the finger
     el.addEventListener("pointerdown", (e) => this.down(e));
     el.addEventListener("pointermove", (e) => this.move(e));
     el.addEventListener("pointerup", (e) => this.up(e));
@@ -33,6 +33,7 @@ export class Pager {
     el.addEventListener("keydown", (e) => this.key(e));
     el.addEventListener("focus", () => this.open());
     el.addEventListener("blur", () => { if (!this.drag) this.close(); });
+    window.addEventListener("resize", () => { this.drawn = ""; this.update(); });
   }
 
   get isOpen() { return this.el.dataset.open === "true"; }
@@ -51,21 +52,31 @@ export class Pager {
     const a = (first - 1) / n, w = Math.min(span, n - first + 1) / n;
     this.el.style.setProperty("--a", a.toFixed(4));
     this.el.style.setProperty("--w", w.toFixed(4));
-    this.el.style.setProperty("--k", ((first - 0.5 + (Math.min(span, n - first + 1) - 1) / 2) / n).toFixed(4));
+    this.el.style.setProperty("--n", String(n));
     const marks = this.o.marks() || [];
-    const key = `${n}|${marks.map((m) => m.page).join(",")}`;
+    const width = this.track.clientWidth || 700;
+    const key = `${n}|${width}|${marks.map((m) => m.page).join(",")}`;
     if (key !== this.drawn) {
       this.drawn = key;
-      // a tick between pages when there's room for them; bookmarks as brass dots
-      this.ticks.textContent = "";
-      if (n <= 120) for (let p = 1; p < n; p++) { const i = document.createElement("i"); i.style.left = `${(p / n) * 100}%`; this.ticks.append(i); }
+      // one dot for each page, evenly spaced; bookmarked pages get a brass ring. The dots shrink when the pages are
+      // many (at least 2 px, at most 5 px; half the space between them)
+      const gap = width / n;
+      this.el.style.setProperty("--dot", `${Math.max(2, Math.min(5, gap * 0.5)).toFixed(2)}px`);
+      this.el.style.setProperty("--dot-open", `${Math.max(2.5, Math.min(7, gap * 0.55)).toFixed(2)}px`);
+      const marked = new Set(marks.map((m) => m.page));
       this.dots.textContent = "";
-      for (const p of new Set(marks.map((m) => m.page))) {
-        if (p < 1 || p > n) continue;
+      this.at = null;
+      for (let p = 1; p <= n; p++) {
         const i = document.createElement("i");
         i.style.left = `${((p - 0.5) / n) * 100}%`;
+        if (marked.has(p)) i.className = "bm";
         this.dots.append(i);
       }
+    }
+    // the page showing: its dots (two side by side) are brighter under the brass capsule
+    for (let p = 1; p <= n; p++) {
+      const i = this.dots.children[p - 1];
+      if (i) i.classList.toggle("on", p >= first && p < first + span);
     }
   }
 
@@ -114,6 +125,7 @@ export class Pager {
     if (!cancel && (d.moved || d.wasOpen) && n !== this.o.page()) this.o.go(n);
     this.el.dataset.peek = "false";
     this.target = 0;
+    if (this.at) { this.at.classList.remove("at"); this.at = null; }
     this.close();
   }
   key(e) {
@@ -133,9 +145,12 @@ export class Pager {
     // keep the card inside the music's area
     const left = Math.max(host.left + 8 + half, Math.min(host.right - 8 - half, x)) - r.left;
     this.peek.style.left = `${left}px`;
+    // the knob sits on the dot of the page under the finger
     const t = this.track.getBoundingClientRect();
-    this.el.style.setProperty("--x", `${Math.max(0, Math.min(t.width, x - t.left)).toFixed(1)}px`);
+    this.el.style.setProperty("--x", `${(((n - 0.5) / this.o.count()) * t.width).toFixed(1)}px`);
     this.el.dataset.peek = "true";
+    const dot = this.dots.children[n - 1] || null;
+    if (dot !== this.at) { if (this.at) this.at.classList.remove("at"); if (dot) dot.classList.add("at"); this.at = dot; }
     if (n === this.target) return;
     this.target = n;
     const count = this.o.count(), info = this.o.info(n) || {};

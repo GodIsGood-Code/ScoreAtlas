@@ -736,7 +736,7 @@ a.btn { text-decoration: none; }
 
 /* ---------- The page scrubber: a faint line under the music that opens into a scroll bar ---------- */
 .pager {
-  --a: 0; --w: 1; --k: .5; --x: 0px;
+  --a: 0; --w: 1; --x: 0px;
   position: absolute; z-index: 4; left: 50%; bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%);
   width: min(760px, calc(100% - 48px)); height: 28px;
   touch-action: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
@@ -753,30 +753,40 @@ a.btn { text-decoration: none; }
 }
 .pager[data-open="true"]::before { opacity: 1; transform: none; }
 .pager:focus-visible::before { opacity: 1; transform: none; outline: 2px solid var(--brass); outline-offset: 2px; }
-.pager-track {
-  position: absolute; left: 22px; right: 22px; bottom: 6px; height: 3px; border-radius: 3px;
-  background: color-mix(in srgb, var(--ink) 13%, transparent);
-  transition: bottom .2s ease, height .2s ease, background .2s;
+.pager { --dot: 5px; --dot-open: 7px; --n: 1; --d: var(--dot); }
+.pager[data-open="true"] { --d: var(--dot-open); }
+/* the line the dots sit on (no line drawn: the dots are the line) */
+.pager-track { position: absolute; left: 22px; right: 22px; bottom: 8px; height: 0; transition: bottom .2s ease; }
+.pager[data-open="true"] .pager-track { bottom: 29px; }
+/* one dot for each page, evenly spaced */
+.pager-dots i {
+  position: absolute; top: 0; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%; background: color-mix(in srgb, var(--ink) 30%, transparent);
+  transition: width .2s ease, height .2s ease, margin .2s ease, background .2s, transform .15s ease;
 }
-.pager[data-open="true"] .pager-track { bottom: 27px; height: 6px; background: color-mix(in srgb, var(--ink) 11%, transparent); }
-/* where you are: the part of the piece showing */
+/* a bookmarked page: a brass ring */
+.pager-dots i.bm { background: transparent; box-shadow: inset 0 0 0 1.5px var(--brass); transform: scale(1.7); }
+/* the page under the finger */
+.pager-dots i.at { background: color-mix(in srgb, var(--ink) 60%, transparent); transform: scale(1.9); }
+.pager-dots i.bm.at { background: var(--brass-wash); transform: scale(2.1); }
+/* the page showing: a brass capsule over its dot (over both when two pages show), sliding as the pages turn;
+   a bookmarked page showing keeps a light dot inside it */
 .pager-fill {
-  position: absolute; top: 0; bottom: 0; left: calc(var(--a) * 100%); width: max(8px, calc(var(--w) * 100%));
-  border-radius: 3px; background: var(--brass); opacity: .75; transition: left .3s ease, width .3s ease, opacity .2s;
+  --cap: calc(var(--d) * 1.5);
+  position: absolute; z-index: 1; top: 0; height: calc(var(--d) + 2px); margin-top: calc((var(--d) + 2px) / -2);
+  left: calc((var(--a) + 0.5 / var(--n)) * 100% - var(--cap));
+  width: calc((var(--w) - 1 / var(--n)) * 100% + 2 * var(--cap));
+  border-radius: 999px; background: var(--brass); box-shadow: 0 1px 3px rgba(40, 30, 10, .18);
+  transition: left .3s ease, width .3s ease, height .2s ease, margin .2s ease;
 }
-.pager[data-open="true"] .pager-fill { opacity: .35; }
-.pager-ticks i { position: absolute; top: 1px; bottom: 1px; width: 1px; margin-left: -.5px; background: var(--surface); opacity: 0; transition: opacity .2s; }
-.pager[data-open="true"] .pager-ticks i { opacity: .9; }
-.pager-dots i { position: absolute; top: -6px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--brass); transition: top .2s; }
-.pager[data-open="true"] .pager-dots i { top: -9px; }
+.pager-dots i.bm.on { z-index: 2; background: var(--surface); box-shadow: none; transform: scale(.75); }
 .pager-knob {
-  position: absolute; top: 50%; left: calc(var(--k) * 100%); width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+  position: absolute; z-index: 3; top: 0; left: var(--x); width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
   background: var(--surface); border: 2px solid var(--brass); box-shadow: 0 1px 2px rgba(40, 30, 10, .2), 0 3px 10px rgba(40, 30, 10, .18);
-  transform: scale(0); transition: transform .2s ease, left .3s ease;
+  transform: scale(0); transition: transform .15s ease;
 }
 .pager-knob::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--brass); }
-.pager[data-open="true"] .pager-knob { transform: none; }
-.pager[data-peek="true"] .pager-knob { left: var(--x); transform: scale(1.12); transition: transform .12s ease; }
+.pager[data-peek="true"] .pager-knob { transform: none; transition: transform .15s ease, left .12s ease; }
 /* the card above the finger: a small picture of the page, its number, its bars and bookmarks */
 .pager-peek {
   position: absolute; bottom: calc(100% + 8px); left: 50%; width: 168px; padding: 8px 8px 9px;
@@ -797,5 +807,5 @@ a.btn { text-decoration: none; }
 body.locked .pager { display: none; }
 @media (max-width: 700px) { .pager { width: calc(100% - 24px); } }
 @media (prefers-reduced-motion: reduce) {
-  .pager, .pager::before, .pager-track, .pager-fill, .pager-knob, .pager-peek, .pager-ticks i, .pager-dots i { transition: none; }
+  .pager, .pager::before, .pager-track, .pager-fill, .pager-knob, .pager-peek, .pager-dots i { transition: none; }
 }

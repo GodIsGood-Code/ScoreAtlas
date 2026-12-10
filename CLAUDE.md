@@ -24,9 +24,11 @@ Team into it, and their local copy then conflicts with our changes when they pul
 ## Status
 
 - **1.1.1 (page scroll bar, iPad 1.1.1 build 20, 2026-12-10):** the owner asked for a scroll bar at the bottom to move
-  through long pieces faster ("the best and most aesthetic way"). `pager.js` (`Pager`), `#pager` in the stand: at rest
-  a faint 3 px line in the margin under the page with a brass segment for the page(s) showing and brass dots for
-  bookmarks; touched, it grows into a frosted pill (ticks between pages, a knob) and a card above the finger shows a
+  through long pieces faster ("the best and most aesthetic way"). `pager.js` (`Pager`), `#pager` in the stand: one dot
+  per page, evenly spaced (owner's follow-up; `--dot` 2–5 px, half the space between dots, `--dot-open` when open), in
+  the margin under the page; the page(s) showing under a brass capsule that slides as pages turn (`.pager-fill`, from
+  `--a`/`--w`/`--n`), bookmarked pages a brass ring (`.bm`; showing and bookmarked: a light dot inside the capsule);
+  touched, it grows into a frosted pill, the knob sits on the dot of the page under the finger, and a card above shows a
   small picture of that page (`pageThumb`, about 150 × 194, kept per piece in `thumbs`, at most 60, drawn after the
   finger rests 60 ms), "Page n of N", its bars (`pageInfo`: printed numbers of the sheet music's boxes on that page)
   and bookmark names; letting go after a drag goes there (`goToPage`: a hint to the follower); a first tap only opens
