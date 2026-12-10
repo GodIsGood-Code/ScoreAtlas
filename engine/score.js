@@ -347,3 +347,18 @@ export function shiftPages(score, first = 1) {
 export function parsePageStarts(text) {
   return (text.match(/\d+/g) || []).map(Number).filter((n) => n > 0);
 }
+
+// Bars with the same notes as an earlier bar (a written-out repeat, a recapitulation): for each measure, the first
+// measure with exactly its notes and length (itself if none). Bars without notes are left alone.
+export function sameBars(score) {
+  const first = new Map(), out = new Int32Array(score.measures.length);
+  score.measures.forEach((m, i) => {
+    out[i] = i;
+    if (!m.notes.length) return;
+    const r = (x) => Math.round(x * 48);
+    const key = `${r(m.quarters || 0)}|${m.notes.map((n) => `${n.midi}:${r(n.start)}:${r(n.length)}`).sort().join(",")}`;
+    if (first.has(key)) out[i] = first.get(key);
+    else first.set(key, i);
+  });
+  return out;
+}

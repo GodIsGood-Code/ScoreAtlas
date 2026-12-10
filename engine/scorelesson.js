@@ -5,7 +5,7 @@
 
 import { FeatureExtractor, FRAME_RATE } from "./features.js";
 import { makeLesson } from "./follower.js";
-import { playOrder, timeline } from "./score.js";
+import { playOrder, timeline, sameBars } from "./score.js";
 import { synthesize, SYNTH_SETTINGS } from "./synth.js";
 import { writtenNotes } from "./notes.js";
 
@@ -91,5 +91,6 @@ export function scoreSection(score, settings = SCORE_SETTINGS) {
     if (trust) section.trust[j] = trust[section.measure[j]];
   }
   delete section.source;
+  section.sameAs = Int16Array.from(sameBars(score)); // bars with the same notes (see search.js opinions)
   return section;
 }

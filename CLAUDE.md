@@ -19,10 +19,44 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · **1.0** (App Store launch: several guesses kept alive while following; iPad 1.0 build 18; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · **1.1** (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.1 (Learn from my playing by hindsight, iPad 1.1 build 19, 2026-12-10):** the owner sent a new memo (10:40,
+  memorized practice, scratchpad `deep/new/n.wav`, truth `tn.txt`, 178 judged moments; never commit) and asked to try
+  solutions 1 and 2 from the deep dive and ship only what helps. **Shipped** (`engine/hindsight.js`, Searcher
+  `opinions`, app `learnTakes`): after each session (both hands, ≥ 20 s, setting on) `hindsightTakes` runs the
+  forward-backward of `sol5/hind.mjs` over the PracticeLog against the sheet music alone (block checkpoints: the
+  backward pass redoes each block's searches, a few MB) and keeps takes (conf ≥ 0.9 at every update, ≥ 8 updates,
+  played bar steps 0–2, ≤ 40 frames apart, ≤ 50 quiet; each frame labeled between its updates); `keepTakes` newest first
+  up to 20 min (`maxSeconds`); stored as `<key>|own` { scoreTag (the score section's taughtAt), takes } (features only,
+  not sound); kept with corrected notes (`keepLearned`), dropped with new sheet music, Forget what it learned (`ownGen`
+  stops a look back still running), piece removal (store.js). Follow passes them as `opinions` (not with one hand):
+  `Searcher.opinionTable` coarsens them and maps each position to the sheet music's position at the same share of the
+  same played bar (`foldTo`); a take's first and last bars are left out (partly played, edges hold a moment of the next
+  passage), except the piece's first/last bar, placed from the bar's end/start at the neighbor bar's tempo; twins (same
+  measure = repeats, or `sameAs`: same notes, from `sameBars` in score.js, set by scoreSection, `ensureSameAs` for
+  older sections when their bar count still matches) get the take too. In `search()` the takes' DTW row is scaled by
+  median(score row)/median(takes row) and where a take covers a place its cost becomes the mean of the sheet music's and
+  the best take's (`opinionWeight` 0.5: takes count for and against), takes never become places. The old learning
+  (`engine/learn.js`, learned sections) is no longer called (module, sections already learned and learn-eval kept).
+  Measured with the shipped code (`deep/ship.mjs`, takes learned from one recording, followed on another; base / with):
+  parts 1+2 → old memo 58.9 / 61.9, 2 → 1 71.6 / 73.0, 1 → 2 57.8 / 56.6, 1+2 → new 70.2 / 71.3, new → old 58.9 / 62.7,
+  new → 1 71.6 / 72.4, new → 2 57.8 / 55.1, all three → old 58.9 / 63.3: mean +1.3, halves swapped 65.0 vs 64.9 (a tie);
+  the other-day memo gains most; variants (no twins, share mapping at edges, neither) on part 2 within ±1.5 (noise).
+  Synthetic suites unchanged (no takes); `tests/hindsight-eval.js` (takes from three A A B A sessions labeled 0 of 1562
+  frames wrong; voicing/mistakes/no_pedal with the takes on time, 0 stray: without the twin and edge rules two had
+  stray turns), `tests/learn-takes.cjs`. Work: following +2.5% per minute of takes on the concerto (+55% at 20 min);
+  the look back costs two searches per 0.5 s of session (about 140 s for 20 min here), in small steps while idle,
+  waiting while following, queued (`learnQueue`). **Diagnosis (solution 2, `deep/ownref3.mjs` DIAG):** the takes make a
+  single search right much more often (old memo 50.6% → 61.5% of moments) but almost all of that lands on moments the
+  follower already had right; where it is wrong the search is wrong too (W−: wrong while tracking well and the search
+  agreeing, 19–23%), mostly in bars no take covers (the reading too rough there to label: 8% right). **Not shipped:**
+  min-only fold (takes only lower costs: mean +1.0, part 2 −2.1 with the new memo's takes), replace/geometric mixing,
+  bridging low-confidence gaps in takes (old +4.1, halves −0.9), self-training (hindsight with earlier takes folded in:
+  more labels, more wrong ones: 20.2% vs 16.3%), page-aware labels (no page record in the memos to test with).
+  sw.js cache v15 (`engine/hindsight.js` in the list). Scratchpad notes `deep/NOTES.md`.
 - **1.0 (App Store launch, iPad 1.0 build 18, 2026-12-04):** the owner asked for general fixes to following (not
   per-piece ones), to test solutions 1–4 from the diagnosis (5, a trained model, saved for later), and their idea of
   weighing the page showing and the first bars of the next page more. Judged on both whole-session memos (`v10/`,
@@ -871,7 +905,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   - `hearing.js`: the "Hearing" note display.
   - `trouble.js`: `troubleSpots(sessions, count)` and `troubleText` (see Test 16).
   - `belief.js`: several guesses kept alive while following (see 1.0).
-  - `learn.js`: Learn from my playing (see 0.7). `translate.js` (off), `autocorrect.js`, `notes.js` (tests only): see 0.8.
+  - `hindsight.js`: Learn from my playing since 1.1 (takes by hindsight, `keepTakes`); `learn.js`: the 0.7 version (no longer called). `translate.js` (off), `autocorrect.js`, `notes.js` (tests only): see 0.8.
   - `notecheck.js`: wrong-note detection. `expectedNotes(bars, measures)` times the written notes from the bar entry
     times; `checkNotes(expected, heard)`: written and heard chords lined up by dynamic programming (`alignTimes`, so
     rubato inside a bar doesn't count as missing), then a written note is fine if heard at its pitch within 0.15 s (or
@@ -890,7 +924,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - `store.js`: IndexedDB on the device: lessons keyed by PDF fingerprint plus page count (also `<key>|marks`,
   `<key>|practice`), the last opened PDF, the library and setlists.
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
-  `sw.js`: offline (cache `page-turner-v14`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
+  `sw.js`: offline (cache `page-turner-v15`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
 - `reader.js`: Read the music for me (see 0.6), `readNumbers` (0.6.2). `server/`: the reading server. `site/`: the website atlas619.com.
@@ -938,7 +972,11 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   - `node tests/run2-unit.js` and `node tests/autocorrect-eval.js` (needs the performances' *.bp.json): translation and
     strict corrections (see 0.8).
     `NOTES=1 node tests/engine-eval.js …` (and practice/sections): following by notes (needs *.bpraw.json).
-  - `node tests/learn-eval.js`: Learn from my playing on the A A B A performances (needs score-eval's files).
+  - `node tests/learn-eval.js`: the 0.7 Learn from my playing on the A A B A performances (needs score-eval's files).
+  - `node tests/hindsight-eval.js`: Learn from my playing since 1.1 (takes by hindsight from three A A B A sessions, bars
+    checked against the performances; other performances followed with the takes: turns on time, no stray turns).
+  - `NODE_PATH="$(npm root -g)" node tests/learn-takes.cjs`: the same in the browser with the Warm-ups recording (takes
+    kept after Stop, the Piece panel says so, Follow listens with them, Forget clears them, setting off learns nothing).
   - `NODE_PATH="$(npm root -g)" node tests/im-here.cjs`: I'm here, the last place kept, the speed test, the setting.
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
   - `node tests/reader-server.mjs`: the reading server with a stand-in Audiveris (`tests/fake-audiveris.sh`): CORS,

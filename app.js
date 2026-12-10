@@ -19,14 +19,14 @@ import { synthesize } from "./engine/synth.js";
 import { renderJournal } from "./journal.js";
 import { makeBackup, restoreBackup, shareFile, wavFile, markedPdf } from "./share.js";
 import { expectedNotes, checkNotes, noteName } from "./engine/notecheck.js";
-import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers } from "./engine/score.js";
+import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers, sameBars } from "./engine/score.js";
 import { scoreSection, SCORE_SETTINGS } from "./engine/scorelesson.js";
 import { findMeasures, findMeasuresByCount, systemCounts, systemsOnPage, staffInkInBoxes } from "./engine/layout.js";
 import { solveBarNumbers, barMap, printedToReading, readingToPrinted, repairBars } from "./engine/barnumbers.js";
 import { MeasureMarker } from "./engine/marker.js";
 import { PracticeLog, busiestPassages } from "./engine/practice.js";
 import { Recorder } from "./engine/recorder.js";
-import { candidates as learnCandidates, learn, barsOf } from "./engine/learn.js";
+import { hindsightTakes, keepTakes } from "./engine/hindsight.js";
 import { addPairs, translationFrom, applyTranslation } from "./engine/translate.js";
 import { addEvidence, corrections, applyCorrections } from "./engine/autocorrect.js";
 import { FeatureExtractor, SETTINGS as FX_SETTINGS } from "./engine/features.js";
@@ -163,9 +163,10 @@ async function openPdf(data, name) {
   if (old) old.destroy();
   await show(1);
   const key = state.key;
-  const [lesson, marked, last] = await Promise.all([loadLesson(key), loadLesson(`${key}|marks`), loadLesson(`${key}|last`).catch(() => null)]);
+  const [lesson, marked, last, takes] = await Promise.all([loadLesson(key), loadLesson(`${key}|marks`), loadLesson(`${key}|last`).catch(() => null), loadLesson(`${key}|own`).catch(() => null)]);
   if (state.key === key) {
     lastPlace = last && last.key === key ? last : null;
+    own = { key, tag: takes ? takes.scoreTag : null, takes: (takes && takes.takes) || [] };
     marksKey = key;
     marks.load(marked);
     state.lesson = lesson || null;
@@ -570,9 +571,13 @@ async function startFollow() {
   // Pick up where you left off: the bar the follower was at when the last session stopped, when this is still the page
   // it was on (or the one before or after): copies of the same music elsewhere then lose to that place
   const last = lastPlace && lastPlace.key === state.key && Math.abs(lastPlace.page - state.page) <= 1 ? lastPlace : null;
+  // what was learned from the pianist's playing: a second opinion on the sheet music's places (engine/hindsight.js)
+  const opinions = hands === "both" ? ownTakes(scoreSectionOf()) : null;
+  if (opinions) ensureSameAs(scoreSectionOf());
   // Start from the page on screen: the pianist may begin anywhere, and the page is a hint where
   follower = new Follower(lesson, {
     page: state.page,
+    opinions,
     resume: last ? resumeFrame(lesson, last.played) : -1,
     settings: followSettings(),
     onTurn: (page, why) => {
@@ -685,6 +690,10 @@ window.pageTurner = {
   get locked() { return locked; },
   showTour: () => showTour(),
   barNumbers: () => pageBarNumbers(state.key), // the bar numbers printed on the open piece's pages, for tests
+  // Learn from my playing: what was learned for the open piece, whether it is learning now, and the takes the follower
+  // listens with (coarse positions), for tests
+  get takes() { return { learning: learningTakes, takes: own && own.key === state.key ? own.takes.length : 0, seconds: own && own.key === state.key ? own.takes.reduce((n, t) => n + t.length, 0) / FRAME_RATE : 0, usable: !!ownTakes(scoreSectionOf()) }; },
+  get opinions() { return follower && follower.searcher.opinion ? follower.searcher.opinion.table.length : 0; },
   get settings() { return { ...settings }; },
   set noteCheckLimit(s) { noteCheckLimit = s; },
   get notecheck() { return lastReport && lastReport.notecheck ? { checked: lastReport.notecheck.checked, missed: lastReport.notecheck.missed, wrong: lastReport.notecheck.wrong } : null; },
@@ -814,7 +823,7 @@ function updateLessonInfo() {
   const fromScore = sections.find((s) => s.fromScore);
   const taught = sections.filter((s) => !s.fromScore && !s.learned);
   const learnedSecs = sections.filter((s) => s.learned);
-  $("forgetLearnedBtn").hidden = !learnedSecs.length || mode !== "idle";
+  $("forgetLearnedBtn").hidden = !(learnedSecs.length || ownTakes(fromScore)) || mode !== "idle";
   const parts = [];
   if (fromScore) {
     const placed = fromScore.layout ? fromScore.layout.filter(Boolean).length : 0;
@@ -829,6 +838,12 @@ function updateLessonInfo() {
   if (learnedSecs.length && fromScore) {
     const bars = learnedSecs.map((x) => `${barName(fromScore, (fromScore.order || [])[x.bars[0]] ?? x.bars[0])}–${barName(fromScore, (fromScore.order || [])[x.bars[1]] ?? x.bars[1])}`);
     parts.push(`Learned from your playing: bars ${bars.join(", ")}.`);
+  }
+  const takes = ownTakes(fromScore);
+  if (takes) {
+    const bars = new Set();
+    for (const t of takes) for (let j = 0; j < t.length; j += 10) if (t.measure[j] >= 0) bars.add(t.measure[j]);
+    parts.push(`Learned from your playing: ${clock(takes.reduce((n, t) => n + t.length, 0) / FRAME_RATE)} of it, in ${plural(bars.size, "bar")}.`);
   }
   if (!state.pdf) el.textContent = "";
   else el.textContent = parts.length ? parts.join(" ") : "This piece has no sheet music and hasn't been taught yet.";
@@ -1172,7 +1187,7 @@ function finishPractice() {
   }).catch(() => {});
   renderReport();
   setReport(true);
-  learnFromSession(practice, sec, key).catch((err) => console.warn("learning failed", err));
+  learnTakes(practice, sec, key).catch((err) => console.warn("learning failed", err));
   learnTranslationFrom(practice);
   // On a device that hears notes fast (several times real time), the notes are checked by themselves after a session
   // of at least a minute: the evidence for correcting misread notes (correctFromPlaying) builds up without asking
@@ -1181,26 +1196,59 @@ function finishPractice() {
   if (settings.learn && speed >= 6 && sessionHands === "both" && r.seconds >= 60) setTimeout(() => { if (mode === "idle") checkMyNotes(true); }, 800);
 }
 
-// Learn from my playing (engine/learn.js): after a session with sheet music, passages played smoothly, confirmed by
-// the sheet music as being where the app thought, and matched by a second take, become sections of the pianist's own
-// playing. Not with one hand only (the passage would be half the music); speech and metronome clicks are left out.
-async function learnFromSession(log, sec, key) {
-  if (!settings.learn || !sec || sessionHands !== "both" || !log || !log.lesson.order) return;
-  const order = Array.from(log.lesson.order), measures = barsOf(sec, barInfoOf(sec));
-  await breathe();
-  const fresh = learnCandidates(log, sec, order, measures, followSettings(), (i) => log.flag[i] === 1);
-  if (!fresh.length || state.key !== key) return;
-  const kept = await loadLesson(`${key}|pending`).catch(() => null);
-  const pending = kept && kept.scoreTag === sec.taughtAt ? kept.pending : [];
-  const learned = sectionsOf(state.lesson).filter((s) => s.learned);
-  const r = learn({ fresh, pending, learned, order, measures, settings: followSettings() });
-  await saveLesson(`${key}|pending`, { scoreTag: sec.taughtAt, pending: r.pending });
-  if (!r.added.length || state.key !== key || mode !== "idle") return;
-  state.lesson = { version: 2, sections: [...sectionsOf(state.lesson).filter((s) => !s.learned), ...r.sections] };
-  await saveLesson(key, state.lesson);
-  updateLessonInfo();
-  const names = r.added.map((x) => `${barName(sec, order[x.from])}–${barName(sec, order[x.to])}`);
-  toast(`Learned from your playing: bars ${names.join(", ")}. Following there now listens for your own piano.`, 5000);
+// Learn from my playing (engine/hindsight.js, since 1.1): after a session with sheet music, the app looks back over the
+// whole session and keeps the stretches it is sure of as takes of the pianist's own playing; Follow then uses them as a
+// second opinion on the sheet music's places. Not with one hand only (half the music); speech and metronome clicks are
+// left out. It runs in small steps while the app is idle, and waits while following.
+let own = null; // { key, tag (the sheet music's taughtAt), takes }
+let learningTakes = false;
+let ownGen = 0; // raised by Forget what it learned: a look back still running then keeps nothing
+function ownTakes(sec) {
+  return settings.learn && sec && own && own.key === state.key && own.tag === sec.taughtAt && own.takes.length ? own.takes : null;
+}
+// Sheet music added before 1.1 doesn't know which bars have the same notes (a take of one counts for all of them):
+// found from the file, when its bars are still the section's (not mended by bar repair)
+function ensureSameAs(sec) {
+  if (!sec || sec.sameAs || !sec.scoreFile) return;
+  try {
+    const score = scoreOf(sec);
+    if (score.measures.length === (sec.measures || 0)) sec.sameAs = Int16Array.from(sameBars(score));
+  } catch {}
+}
+const learnQueue = []; // sessions waiting to be looked back on (one runs at a time)
+async function learnTakes(log, sec, key) {
+  if (!settings.learn || !sec || sessionHands !== "both" || !log || log.n < 20 * FRAME_RATE) return;
+  learnQueue.push({ log, sec, key });
+  if (learningTakes) return;
+  learningTakes = true;
+  try {
+    while (learnQueue.length) {
+      const next = learnQueue.shift();
+      await learnFrom(next.log, next.sec, next.key);
+    }
+  } finally { learningTakes = false; }
+}
+async function learnFrom(log, sec, key) {
+  const gen = ownGen;
+  {
+    const info = barInfoOf(sec);
+    let last = performance.now();
+    const pause = async () => {
+      if (performance.now() - last < 40 && mode === "idle") return;
+      await breathe();
+      while (mode !== "idle") await new Promise((r) => setTimeout(r, 500));
+      last = performance.now();
+    };
+    const bar = (m) => { const n = info[m] ? parseInt(info[m].number, 10) : NaN; return Number.isFinite(n) ? n : m + 1; };
+    const fresh = await hindsightTakes(log, sec, followSettings(), { bar, pause });
+    if (!fresh.length || gen !== ownGen) return;
+    const kept = await loadLesson(`${key}|own`).catch(() => null);
+    if (gen !== ownGen) return;
+    const at = Date.now();
+    const takes = keepTakes([...(kept && kept.scoreTag === sec.taughtAt ? kept.takes : []), ...fresh.map((t) => ({ ...t, at }))]);
+    await saveLesson(`${key}|own`, { scoreTag: sec.taughtAt, takes });
+    if (state.key === key) { own = { key, tag: sec.taughtAt, takes }; updateLessonInfo(); }
+  }
 }
 
 function setReport(open) {
@@ -1886,6 +1934,12 @@ async function addScore(bytes, name, options = {}) {
     if (!before || before.scoreFile !== bytes) forgetLesson(`${state.key}|evidence`).catch(() => {});
     state.lesson = { version: 2, sections: [section, ...sectionsOf(state.lesson).filter((s) => !s.fromScore && (keepLearned || !s.learned))] };
     if (!keepLearned) forgetLesson(`${state.key}|pending`).catch(() => {});
+    // (takes of the pianist's playing are labeled with this sheet music's bars: a new reading starts afresh; notes
+    // corrected leave the bars as they were, so the takes keep their tag below)
+    if (keepLearned && own && own.key === state.key && before && own.tag === before.taughtAt && own.takes.length) {
+      own.tag = section.taughtAt;
+      saveLesson(`${state.key}|own`, { scoreTag: section.taughtAt, takes: own.takes }).catch(() => {});
+    } else if (!keepLearned) forgetLesson(`${state.key}|own`).catch(() => {});
     setStatus(null);
     updateLessonInfo();
     updateButtons();
@@ -1965,6 +2019,9 @@ $("forgetLearnedBtn").addEventListener("click", async () => {
   state.lesson = { version: 2, sections: sectionsOf(state.lesson).filter((s) => !s.learned) };
   await saveLesson(key, state.lesson).catch(() => {});
   await forgetLesson(`${key}|pending`).catch(() => {});
+  ownGen++;
+  await forgetLesson(`${key}|own`).catch(() => {});
+  if (own && own.key === key) own = { key, tag: null, takes: [] };
   updateLessonInfo();
   toast("Forgot what it learned from your playing. Following uses the sheet music again.", 3500);
 });

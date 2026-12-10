@@ -61,7 +61,9 @@ function coarsen(count, factor, get, fromEnd) {
 
 export class Searcher {
   // lesson: a flattened lesson (see follower.js), or a single section; each section is searched on its own
-  constructor(lesson, settings) {
+  // opinions: takes of the pianist's own playing ({ length, chroma, onset, sound, played }, see hindsight.js), a second
+  // opinion on the sheet music's places (see search)
+  constructor(lesson, settings, opinions = null) {
     this.cfg = settings;
     this.factor = settings.searchFactor;
     const L = lesson, f = this.factor;
@@ -109,10 +111,98 @@ export class Searcher {
       for (let j = 0; j < M; j++) if (L.fromScore[this.endFrame[j]]) this.onsetWeight[j] = settings.scoreOnsetWeight;
     }
     this.coarse = C;
+    this.opinion = opinions && opinions.length && L.played && L.fromScore ? this.opinionTable(L, opinions) : null;
     this.starts = starts;
     this.ends = ends;
     this.prev = new Float64Array(M);
     this.cur = new Float64Array(M);
+  }
+
+  // The pianist's takes, coarsened like the lesson, each coarse position mapped (foldTo) to the sheet music's coarse
+  // position at the same share of the same played bar (-1: that bar isn't in the sheet music)
+  opinionTable(L, opinions) {
+    const f = this.factor, M = this.coarse.length;
+    const runs = new Map(); // played bar -> the sheet music's coarse positions in it (the first sheet music section only)
+    for (let j = 0; j < M; j++) {
+      const e = this.endFrame[j], p = L.played[e];
+      if (p < 0 || !L.fromScore[e]) continue;
+      const r = runs.get(p);
+      if (!r) runs.set(p, { first: this.first[j], list: [j] });
+      else if (r.first === this.first[j]) r.list.push(j);
+    }
+    // bars the sheet music has note for note more than once (repeats, written-out copies, a recapitulation): a take of
+    // one is a take of all of them, or a copy the pianist happened to record would win over its untaken twins
+    const twins = new Map(); // played bar -> the runs of all its twins (its own included)
+    {
+      const groups = new Map();
+      for (const [p, r] of runs) {
+        const m = L.measure[this.endFrame[r.list[0]]];
+        if (m < 0) continue;
+        const k = L.sameAs && m < L.sameAs.length ? L.sameAs[m] : m;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(r.list);
+      }
+      for (const [p, r] of runs) {
+        const m = L.measure[this.endFrame[r.list[0]]];
+        const g = m >= 0 ? groups.get(L.sameAs && m < L.sameAs.length ? L.sameAs[m] : m) : null;
+        if (g && g.length > 1) twins.set(p, g);
+      }
+    }
+    let firstBar = Infinity, lastBar = -1;
+    for (const p of runs.keys()) { if (p < firstBar) firstBar = p; if (p > lastBar) lastBar = p; }
+    const frame = { chroma: null, onset: null, sounding: false };
+    const parts = opinions.map((o) => coarsen(Math.ceil(o.length / f) * f, f, (i) => {
+      const j = Math.min(i, o.length - 1);
+      frame.chroma = o.chroma.subarray(j * 12, j * 12 + 12);
+      frame.onset = o.onset.subarray(j * 12, j * 12 + 12);
+      frame.sounding = o.sound[j] === 1;
+      return frame;
+    }, false));
+    const N = parts.reduce((n, p) => n + p.length, 0);
+    const T = { length: N, chroma: new Float32Array(N * 12), onset: new Float32Array(N * 12), sound: new Uint8Array(N) };
+    const first = new Int32Array(N), foldTo = new Int32Array(N).fill(-1);
+    const extra = []; // [take coarse position, the sheet music's position in a twin bar]
+    let at = 0;
+    parts.forEach((p, k) => {
+      const o = opinions[k];
+      T.chroma.set(p.chroma, at * 12);
+      T.onset.set(p.onset, at * 12);
+      T.sound.set(p.sound, at);
+      const playedAt = (g) => o.played[Math.min(o.length - 1, g * f + f - 1)];
+      first.fill(at, at, at + p.length);
+      const bars = []; // the take's runs of one played bar: { pl, g, h }
+      for (let g = 0; g < p.length;) {
+        const pl = playedAt(g);
+        let h = g;
+        while (h + 1 < p.length && playedAt(h + 1) === pl) h++;
+        bars.push({ pl, g, h });
+        g = h + 1;
+      }
+      bars.forEach(({ pl, g, h }, b) => {
+        const main = runs.get(pl), R = h - g + 1;
+        if (!main) return;
+        const L = main.list.length;
+        // a whole bar is spread over the sheet music's bar; a take's first and last bars are only partly played (and
+        // their edges may hold a moment of what came before or after), so they're left out, except the piece's very
+        // first and last bars (nothing else can cover them): those are placed from the bar's end (first) or start
+        // (last) at the tempo of the whole bar beside them
+        let at0 = null;
+        if (bars.length > 1 && (b === 0 || b === bars.length - 1)) {
+          const nb = bars[b === 0 ? 1 : b - 1], nm = runs.get(nb.pl);
+          if (!nm || bars.length === 2 || pl !== (b === 0 ? firstBar : lastBar)) return;
+          const rate = nm.list.length / (nb.h - nb.g + 1); // the sheet music's positions per take position
+          at0 = (q) => { const k = b === 0 ? L - 1 - Math.floor((h - q + 0.5) * rate) : Math.floor((q - g + 0.5) * rate); return k >= 0 && k < L ? k : -1; };
+        } else if (bars.length === 1) return;
+        for (let q = g; q <= h; q++) {
+          const k = at0 ? at0(q) : Math.min(L - 1, Math.floor(((q - g + 0.5) / R) * L));
+          if (k < 0) continue;
+          foldTo[at + q] = main.list[k];
+          for (const list of twins.get(pl) || []) if (list !== main.list) extra.push(at + q, list[Math.min(list.length - 1, Math.floor(((k + 0.5) / L) * list.length))]);
+        }
+      });
+      at += p.length;
+    });
+    return { table: T, first, foldTo, extra: Int32Array.from(extra), prev: new Float64Array(N), cur: new Float64Array(N) };
   }
 
   // The coarse position that lesson frame `frame` falls in
@@ -157,6 +247,38 @@ export class Searcher {
     }
     const row = new Float64Array(M);
     for (let j = 0; j < M; j++) row[j] = prev[j] / n;
+    // The pianist's own takes as a second opinion on the sheet music's places: real playing fits real playing better
+    // than synthesized sheet music does, so their costs are first scaled to the sheet music's typical cost; then where a
+    // take covers a place, the place's cost is the mean of the sheet music's and the best take's (so a take can count
+    // for a place, and also against one where the sheet music happens to sound alike). Takes never become places.
+    if (this.opinion) {
+      const o = this.opinion, T = o.table, N = T.length, fst = o.first, ow0 = cfg.onsetWeight;
+      let op = o.prev, oc = o.cur;
+      for (let j = 0; j < N; j++) op[j] = pairCost(Q, 0, T, j, cfg, ow0);
+      for (let i = 1; i < n; i++) {
+        for (let j = 0; j < N; j++) {
+          const f0 = fst[j];
+          let b = op[j] + cfg.stayCost;
+          if (j - 1 >= f0 && op[j - 1] < b) b = op[j - 1];
+          if (j - 2 >= f0 && op[j - 2] + cfg.skip2Cost < b) b = op[j - 2] + cfg.skip2Cost;
+          if (j - 3 >= f0 && op[j - 3] + cfg.skip3Cost < b) b = op[j - 3] + cfg.skip3Cost;
+          oc[j] = b + pairCost(Q, i, T, j, cfg, ow0);
+        }
+        const t = op;
+        op = oc;
+        oc = t;
+      }
+      const med = (a) => { const x = Float64Array.from(a).sort(); return x[x.length >> 1]; };
+      const orow = new Float64Array(N);
+      for (let j = 0; j < N; j++) orow[j] = op[j] / n;
+      const bS = med(row), bO = med(orow);
+      if (bO > 0) {
+        const k = bS / bO, best = new Float64Array(M).fill(Infinity), w = cfg.opinionWeight;
+        for (let j = 0; j < N; j++) { const m = o.foldTo[j]; if (m >= 0 && orow[j] < best[m]) best[m] = orow[j]; }
+        for (let q = 0; q < o.extra.length; q += 2) { const j = o.extra[q], m = o.extra[q + 1]; if (orow[j] < best[m]) best[m] = orow[j]; }
+        for (let m = 0; m < M; m++) if (best[m] < Infinity) row[m] = (1 - w) * row[m] + w * best[m] * k;
+      }
+    }
 
     // Pick distinct places: the best, then the best at least `separation` seconds away from those chosen
     const sep = Math.round((cfg.separation * FRAME_RATE) / factor);

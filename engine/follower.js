@@ -37,6 +37,7 @@ export const FOLLOW_SETTINGS = {
   searchFactor: 4, // the search uses groups of this many frames
   pause: 1.0, // seconds of silence after which the pianist may restart anywhere
   queryLength: 2.5, // seconds of recent playing that are looked up
+  opinionWeight: 0.5, // where the pianist's own takes cover a place, how much they count beside the sheet music (see search.js)
   minQuery: 0.8, // seconds of playing needed before looking up
   searchEvery: 0.15, // seconds between lookups while lost
   checkEvery: 0.5, // seconds between lookups while tracking (to catch jumps)
@@ -205,6 +206,7 @@ export function flatten(lesson) {
     if (sec.played) flat.played.set(sec.played, at);
     if (sec.layout) flat.layout = sec.layout; // where each score measure is on the page
     if (sec.order) flat.order = sec.order; // played-order index -> score measure
+    if (sec.sameAs) flat.sameAs = sec.sameAs; // score measure -> the first measure with the same notes
     flat.endOf.fill(at + sec.length, at, at + sec.length);
     flat.starts.push(at);
     flat.ends.push(at + sec.length);
@@ -224,7 +226,7 @@ export class Follower {
   // page: the page the pianist is looking at when following starts.
   // onTurn(page, why): show this page; why is "turn" (the music reached a page turn) or "jump"
   // (the pianist went somewhere else in the piece).
-  constructor(lesson, { onTurn, page, resume, settings = FOLLOW_SETTINGS } = {}) {
+  constructor(lesson, { onTurn, page, resume, opinions = null, settings = FOLLOW_SETTINGS } = {}) {
     const s = (seconds) => Math.max(1, Math.round(seconds * FRAME_RATE));
     lesson = flatten(lesson);
     this.lesson = lesson;
@@ -259,7 +261,7 @@ export class Follower {
     this.resumeAt = resume >= 0 ? resume : -1; // where the pianist stopped last time (a lesson frame), if known
     this.pageAt = lesson.pageAt;
     this.page = page || lesson.firstPage;
-    this.searcher = new Searcher(lesson, settings);
+    this.searcher = new Searcher(lesson, settings, opinions); // (opinions: the pianist's own takes, see hindsight.js)
     this.belief = settings.belief ? new Belief(this.searcher, lesson, settings.belief) : null;
     if (this.belief) this.belief.setPage(this.page);
     this.sinceBelief = 0;
