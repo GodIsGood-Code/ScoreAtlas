@@ -75,6 +75,29 @@ Team into it, and their local copy then conflicts with our changes when they pul
   learning is uneven practice tempo (54 of ~70 stretches) and the look-alike guard, not the live path. Exact written
   copies in the reading: 46 of 545 bars (reading errors break the recapitulation's identity), so copy-aware learning
   wouldn't unlock it. Scratchpad notes `sol5/NOTES11.md`.
+- **Deep dive (2026-12-09/10): what limits following** (owner asked for a breakdown and the best fixes; nothing shipped).
+  Shipped follower on both whole memos: 65.0% right (69.9% against a best-path truth that keeps a passage on one copy),
+  wrong 29.5%, unsure 5.6%. One 2.5 s search finds the right place 54% (median right/best-wrong cost 0.967: 3% apart);
+  knowing the page 73%; hindsight over the whole session 69.7%: the rules are near their ceiling, the synthesized
+  reference is the bottleneck. Wrong moments: 70% another passage fits better, 8% a written copy, 21% the rules (mostly
+  flickers); 83% of wrong places > 8 bars away. By time since a restart: 0–4 s 48%, 4–8 s 56%, 8–15 s 63%, 15–30 s 68%,
+  30–60 s 72%; restarts every 13 s (median), 47% go > 30 bars. Reading F1 0.65–0.75 (2/3 of moments) 58% vs ≥ 0.75 80%;
+  67% of moments have a place whose notes match within 0.1. Not causes: one hand (0.9% of moments), speech (2.9%), slow
+  tempo, mic processing (off in listen.js), page flips at restarts (65.2%), "keep my page" (anchor never expires, 65.3%).
+  A 5 s search: 59.2% whole memos, 58.1% old memo (the follower already integrates over time). Features (one-search
+  evidence): CRP 54.3–56.7%, smoothing 54.3%, log compression 51.9–54.9% (chroma 54.0). **The pianist's own playing as
+  the reference** (stretches of the new memos labeled by hindsight, `sol5/hpath.json`, conf ≥ 0.9, no truth): one-search
+  evidence on the old memo 59.4% → 72.2% (own costs scaled to the sheet music's median); the same stretches' Basic Pitch
+  notes played by the app's synth: 60.2% alone, 68.4% with the sheet music, so the real sound matters most. In the
+  follower (old memo base 58.9%): own stretches as separate sections 53.4–58.4%, one hybrid timeline (own bars where they
+  exist) 58.4–58.9%: recorded bars pull the follower (covered bars 71.9 → 76.2%, the others 35 → 26%). **As a second
+  opinion folded onto the sheet music's places** (`deep/eng/search.js` FOLD: each own coarse position maps to the same
+  share of the same played bar, the lower of the two costs after median scaling; own positions never become places):
+  old memo 60.3% (+1.4; truth labels 62.2%), part 2 → part 1 73.6% vs 71.6, part 1 → part 2 58.8% vs 57.8 (halves
+  swapped 66.4% vs 64.9). Takes vouching only where the sheet music finds the place within V× its best (FOLDV): 1.4 old
+  61.4 / halves 66.1; 1.2 old 64.4 / halves 64.7 (the old memo's +5.5 didn't hold); quantile mapping 56.7%. So about +1.5
+  points, consistently, far below the evidence's +13: using the pianist's own playing well is the open problem.
+  Scratchpad `deep/` (NOTES.md, deep.mjs, ownref.mjs, eng/).
 - **0.8.0.3 (the owner's whole-session test, iPad 1.0 build 17, 2026-12-03; was called 1.0.0.1):** a whole practice session on the Henle Schumann in two
   Voice Memos (20 + 23 min, scratchpad `v10/`; never commit). Owner: much better than before, follows 60–70%, still gets
   lost (a missed turn when that's near a page's end), jumps elsewhere, highlights the wrong bar or something that isn't
