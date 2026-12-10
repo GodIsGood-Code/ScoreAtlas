@@ -4,7 +4,7 @@ Sheet music on the iPad that turns its own pages by listening to you play.
 
 **ScoreAtlas 1.0** for iPad: [App Store](https://apps.apple.com/us/app/scoreatlas/id6844851225). Website: https://atlas619.com. Also runs in Safari: https://godisgood-code.github.io/ScoreAtlas/
 
-## What it does (version 1.1.1)
+## What it does (version 1.1.2)
 
 - Open a PDF (scans work) and read it one page at a time. The app reopens your last PDF next time.
 - Turn pages with a Bluetooth page-turn pedal, by tapping (right side forward, left side back), or by swiping.

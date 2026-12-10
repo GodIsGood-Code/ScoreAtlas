@@ -19,10 +19,28 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · **1.1.1** (page scroll bar; iPad 1.1.1 build 20; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · 1.1.1 (page scroll bar; iPad 1.1.1 build 20) · **1.1.2** (takes overrule the tracker; iPad 1.1.2 build 21; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.1.2 (ideas 2–7 tested, takes overrule the tracker, iPad 1.1.2 build 21, 2026-12-10):** the owner picked ideas
+  2–7 from the deep dive and asked to ship every one that helps. Tested in a copy of the engine with switches
+  (scratchpad `deep/eng3`, `deep/NOTES3.md`; `deep/runall.sh`: old memo 16 × 90 s, both halves and the new memo whole;
+  baseline 58.9 / 71.6 / 57.8 / 70.2, mean 64.6; `deep/runown.sh`: the 8 takes pairings of 1.1, mean 64.5; one-search
+  probe `deep/feat2.mjs`). **Shipped, idea 7** (`takesOverrule` 0.65, `takesOverruleTake` 0.7, follower
+  `takesSayElsewhere`, search returns `takes`: the best take's scaled cost per place): while tracking well, a far place
+  (not the same or next played bar) that a take covers is still taken (usual votes) when it fits ≤ 0.65× the cost here,
+  the take fits it ≤ 0.7× its best near here, and the fit is good. Pairs 61.9/73.0/56.6/71.3/62.7/72.4/55.1/63.3 →
+  64.9/73.0/56.6/71.3/64.1/73.0/55.4/65.2 (mean 64.5 → 65.4, none worse; the old memo's restarts gain most); a looser
+  0.8/0.8 gave 65.2 with the new memo −1.1. Without takes nothing changes (synthetic suites identical). **Not shipped:**
+  idea 2, places played in the last minutes favored (visit map, half-life 3 min, costs × (1 − k·share)): always on
+  k 0.1 63.7, only when searching k 0.2 63.2; idea 2b, the 12 s before where they stopped favored after a stop: 64.7
+  (tie; halves −1.2/+1.0); idea 6, line starts (score systems) favored after resuming: 64.3; idea 5, low and high
+  registers apart (24 numbers, split at G3, cost mixed with weight b): one search 54.2 → 57.3% (b 0.3; new + old
+  memos 59.7 → 63.2) but following 63.6–63.7 (search and tracking, search only, b 0.15/0.3; part 2 −3.6 to −4.3); idea
+  4, rhythm (onset density): one search +0.7 at best, −0.3 stronger, not tried further; idea 3, takes learned live
+  (hindsight over the last 4 min every 2 min, 20 s behind): halves 71.6 (=) / 59.1 (+1.3), new 69.7 (−0.5), a tie at
+  the cost of a look back while playing. sw.js cache v17.
 - **1.1.1 (page scroll bar, iPad 1.1.1 build 20, 2026-12-10):** the owner asked for a scroll bar at the bottom to move
   through long pieces faster ("the best and most aesthetic way"). `pager.js` (`Pager`), `#pager` in the stand: one dot
   per page, evenly spaced (owner's follow-up; `--dot` 2–5 px, half the space between dots, `--dot-open` when open), in
@@ -938,7 +956,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - `store.js`: IndexedDB on the device: lessons keyed by PDF fingerprint plus page count (also `<key>|marks`,
   `<key>|practice`), the last opened PDF, the library and setlists.
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
-  `pager.js`: the page scroll bar (1.1.1). `sw.js`: offline (cache `page-turner-v16`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
+  `pager.js`: the page scroll bar (1.1.1). `sw.js`: offline (cache `page-turner-v17`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
 - `reader.js`: Read the music for me (see 0.6), `readNumbers` (0.6.2). `server/`: the reading server. `site/`: the website atlas619.com.

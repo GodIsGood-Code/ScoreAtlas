@@ -38,6 +38,12 @@ export const FOLLOW_SETTINGS = {
   pause: 1.0, // seconds of silence after which the pianist may restart anywhere
   queryLength: 2.5, // seconds of recent playing that are looked up
   opinionWeight: 0.5, // where the pianist's own takes cover a place, how much they count beside the sheet music (see search.js)
+  // The takes can overrule "tracking well" (1.1.2): while the tracker still fits where it is, a far place that a take
+  // covers is taken (with the usual votes) when it fits at most `takesOverrule` times the cost here and the take fits it at
+  // most `takesOverruleTake` times its best near here. On the memos (takes learned from other sessions): 64.5 -> 65.4%,
+  // no pairing worse; it mostly helps finding the pianist after a restart in a passage the tracker held on to wrongly.
+  takesOverrule: 0.65,
+  takesOverruleTake: 0.7,
   minQuery: 0.8, // seconds of playing needed before looking up
   searchEvery: 0.15, // seconds between lookups while lost
   checkEvery: 0.5, // seconds between lookups while tracking (to catch jumps)
@@ -862,7 +868,7 @@ export class Follower {
     // the music elsewhere fits (refrains); only a page flip by the pianist overrides that
     const well = this.trackingWell() && !this.stalled();
     if (well && this.anchor && this.pageAt[this.position] === this.anchor.page) this.anchor.seen = true;
-    if (well && !(this.flip && this.pageAt[this.position] !== this.flip.page)) {
+    if (well && !this.takesSayElsewhere(pick, here, background) && !(this.flip && this.pageAt[this.position] !== this.flip.page)) {
       this.vote = null;
       this.holdTurns = false;
       this.expectJump = false;
@@ -900,6 +906,19 @@ export class Follower {
       return;
     }
     if (this.vote.count >= (this.expectJump && strong ? 1 : 2)) this.moveTo(pick.frame);
+  }
+
+  // The pianist's own takes clearly put them somewhere else than where the tracker is (see takesOverrule)
+  takesSayElsewhere(pick, here, background) {
+    const cfg = this.cfg, r = this.searchCache && this.searchCache.result, takes = r && r.takes;
+    if (!takes || !cfg.takesOverrule || !pick) return false;
+    const se = this.searcher, L = this.lesson, cp = se.coarseIndex(pick.frame), ch = se.coarseIndex(this.position);
+    if (Math.abs(pick.frame - this.position) <= this.frames.jump) return false;
+    if (L.played && Math.abs(L.played[pick.frame] - L.played[this.position]) <= 1) return false; // the same or the next bar
+    let takeHere = Infinity;
+    for (let j = Math.max(0, ch - 3); j <= Math.min(takes.length - 1, ch + 3); j++) takeHere = Math.min(takeHere, takes[j]);
+    return takes[cp] < Infinity && pick.cost <= cfg.takesOverrule * here && takes[cp] <= cfg.takesOverruleTake * Math.min(takeHere, here) &&
+      pick.cost <= this.limits(pick.frame).goodRatio * background;
   }
 
   // Playing straight through for a while (see runThrough): set back by any stop, jump, flip, "I'm here" or lost moment

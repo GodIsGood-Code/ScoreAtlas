@@ -251,6 +251,7 @@ export class Searcher {
     // than synthesized sheet music does, so their costs are first scaled to the sheet music's typical cost; then where a
     // take covers a place, the place's cost is the mean of the sheet music's and the best take's (so a take can count
     // for a place, and also against one where the sheet music happens to sound alike). Takes never become places.
+    let takes = null; // the best take's cost at each place it covers (Infinity elsewhere), scaled like the row
     if (this.opinion) {
       const o = this.opinion, T = o.table, N = T.length, fst = o.first, ow0 = cfg.onsetWeight;
       let op = o.prev, oc = o.cur;
@@ -277,6 +278,8 @@ export class Searcher {
         for (let j = 0; j < N; j++) { const m = o.foldTo[j]; if (m >= 0 && orow[j] < best[m]) best[m] = orow[j]; }
         for (let q = 0; q < o.extra.length; q += 2) { const j = o.extra[q], m = o.extra[q + 1]; if (orow[j] < best[m]) best[m] = orow[j]; }
         for (let m = 0; m < M; m++) if (best[m] < Infinity) row[m] = (1 - w) * row[m] + w * best[m] * k;
+        for (let m = 0; m < M; m++) best[m] *= k;
+        takes = best;
       }
     }
 
@@ -296,7 +299,7 @@ export class Searcher {
     // How well a typical place fits: a real match stands out far below this; random playing doesn't
     const sorted = Float64Array.from(row).sort();
     const background = sorted[Math.floor(sorted.length / 2)];
-    return { candidates, row, background };
+    return { candidates, row, background, takes };
   }
 
   // Best cost of ending within `radius` lesson frames of `frame`
