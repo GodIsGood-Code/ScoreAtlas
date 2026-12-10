@@ -30,6 +30,7 @@ import { hindsightTakes, keepTakes } from "./engine/hindsight.js";
 import { addPairs, translationFrom, applyTranslation } from "./engine/translate.js";
 import { addEvidence, corrections, applyCorrections } from "./engine/autocorrect.js";
 import { FeatureExtractor, SETTINGS as FX_SETTINGS } from "./engine/features.js";
+import { Pager } from "./pager.js";
 
 // the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
 const reader = new Reader({
@@ -89,6 +90,8 @@ let heatOn = true;
 const modebar = $("modebar"), modeText = $("modeText"), progress = $("progress"), progressFill = $("progressFill");
 
 const state = { pdf: null, page: 1, count: 0, cache: new Map(), layout: "", name: "", key: null, lesson: null };
+let pager = null; // the page scrubber along the bottom (made further down)
+const thumbs = new Map(); // small pictures of pages for the scrubber, by piece and page
 const zoom = { z: 1, x: 0, y: 0, res: 1 }; // pinch to zoom: scale, shift (screen pixels), resolution the pages are drawn at
 const ZOOM_MAX = 4;
 let mode = "idle"; // idle, teach, follow or replay
@@ -155,6 +158,8 @@ async function openPdf(data, name) {
   marks.load(null);
   const old = state.pdf;
   dropCache(() => true);
+  thumbs.clear();
+  bookmarks = [];
   Object.assign(state, { pdf, count: pdf.numPages, page: 1, name, lesson: null });
   zoom.z = 1; zoom.x = 0; zoom.y = 0; zoom.res = 1; applyZoom(); state.layout = layoutKey();
   state.key = `${(pdf.fingerprints && pdf.fingerprints[0]) || name}:${pdf.numPages}`;
@@ -174,6 +179,7 @@ async function openPdf(data, name) {
     updateButtons();
     applyRead(key); // sheet music the reader brought back while this piece was closed
     relayout(key); // bar boxes found by an older version: find them again
+    loadLesson(`${key}|bookmarks`).then((b) => { if (state.key === key) { bookmarks = (b && b.list) || []; pager?.update(); } }, () => {});
   }
   return true;
 }
@@ -423,6 +429,7 @@ function updateCounter() {
   pageNum.value = !state.pdf ? "– / –" : two && first < state.count ? `${first}–${first + 1} / ${state.count}` : `${state.page}${view.half ? "½" : ""} / ${state.count}`;
   $("prevBtn").disabled = !state.pdf || (state.page <= 1 && !view.half && !setlist);
   $("nextBtn").disabled = !state.pdf || ((two ? first + 1 : state.page) >= state.count && !setlist);
+  pager?.update();
 }
 
 let resizeTimer = 0;
@@ -786,6 +793,7 @@ function updateModebar(st = follower && follower.state()) {
 }
 
 function updateButtons() {
+  pager?.update();
   forgetBtn.hidden = !sectionsOf(state.lesson).length || mode !== "idle";
   teachBtn.textContent = mode === "teach" ? "Done teaching" : "Teach";
   teachBtn.setAttribute("aria-pressed", String(mode === "teach"));
@@ -2331,6 +2339,7 @@ function setLocked(on) {
     if (!reportPanel.hidden) setReport(false);
     toast("Locked: only the pedal turns pages. Hold the lock button to unlock.", 2600);
   } else toast("Unlocked", 1000);
+  pager?.update();
   backToMusic();
 }
 $("lockBtn").addEventListener("click", () => setLocked(true));
@@ -2455,6 +2464,58 @@ function goToPage(n) {
   show(n);
   if (mode === "follow" && follower) follower.pianistTurned(n);
 }
+
+/* ---------- The page scrubber along the bottom ---------- */
+// a small picture of page n (the whole page, about 150 x 194 points)
+function pageThumb(n) {
+  const key = `${state.key}|${n}`;
+  if (thumbs.has(key)) return thumbs.get(key);
+  const pdf = state.pdf;
+  const job = (async () => {
+    const page = await pdf.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const fit = Math.min(150 / base.width, 194 / base.height), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vp = page.getViewport({ scale: fit * dpr });
+    const c = document.createElement("canvas");
+    c.width = Math.round(vp.width);
+    c.height = Math.round(vp.height);
+    c.style.width = `${Math.round(base.width * fit)}px`;
+    c.style.height = `${Math.round(base.height * fit)}px`;
+    const ctx = c.getContext("2d", { alpha: false });
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    return c;
+  })();
+  job.catch(() => thumbs.delete(key));
+  thumbs.set(key, job);
+  if (thumbs.size > 60) thumbs.delete(thumbs.keys().next().value); // the oldest picture goes
+  return job;
+}
+// the bars on page n (with sheet music) and its bookmarks
+function pageInfo(n) {
+  const out = { bars: "", marks: bookmarks.filter((b) => b.page === n).map((b) => b.name) };
+  const sec = scoreSectionOf();
+  if (sec && sec.layout) {
+    let lo = -1, hi = -1;
+    sec.layout.forEach((b, m) => { if (b && b.page === n) { if (lo < 0) lo = m; hi = m; } });
+    if (lo >= 0) { const a = barName(sec, lo), z = barName(sec, hi); out.bars = a === z ? `Bar ${a}` : `Bars ${a}–${z}`; }
+  }
+  return out;
+}
+pager = new Pager($("pager"), {
+  count: () => (state.pdf ? state.count : 0),
+  page: () => state.page,
+  span: () => (isTwoUp() ? 2 : 1),
+  visible: () => !!state.pdf && !locked && (mode === "idle" || mode === "follow") && zoom.z <= 1.01,
+  go: (n) => { goToPage(n); backToMusic(); },
+  thumb: pageThumb,
+  info: pageInfo,
+  marks: () => bookmarks,
+});
+$("pager").classList.toggle("dark-pages", !!view.darkPages);
+pager.update();
+
 $("gotoPageForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const n = parseInt($("gotoPage").value, 10);
@@ -2494,7 +2555,7 @@ function drawBookmarks() {
     del.className = "btn small icon flat";
     del.setAttribute("aria-label", `Remove the bookmark ${b.name}`);
     del.textContent = "✕";
-    del.addEventListener("click", async () => { bookmarks.splice(i, 1); await saveLesson(bookmarksKey(), { list: bookmarks }); drawBookmarks(); });
+    del.addEventListener("click", async () => { bookmarks.splice(i, 1); await saveLesson(bookmarksKey(), { list: bookmarks }); drawBookmarks(); pager?.update(); });
     li.append(go, del);
     ul.append(li);
   });
@@ -2506,6 +2567,7 @@ $("addBookmark").addEventListener("click", async () => {
   bookmarks.sort((a, b) => a.page - b.page);
   await saveLesson(bookmarksKey(), { list: bookmarks }).catch(() => {});
   drawBookmarks();
+  pager?.update();
 });
 
 /* ---------- View: trimmed margins and dark pages ---------- */
@@ -2520,6 +2582,7 @@ $("darkPagesToggle").addEventListener("change", (e) => {
   view.darkPages = e.target.checked;
   saveView();
   sheet.classList.toggle("dark-pages", view.darkPages);
+  $("pager").classList.toggle("dark-pages", view.darkPages);
 });
 $("viewBtn").addEventListener("click", () => {
   $("cropToggle").checked = !!view.crop;
@@ -3508,6 +3571,7 @@ function applyZoom() {
   sheet.classList.toggle("zoomed", on);
   $("zoomChip").hidden = !on;
   $("zoomText").textContent = `${Math.round(zoom.z * 100)}%`;
+  pager?.update();
 }
 // keep the zoomed music covering the screen (no empty space past its edges)
 function clampZoom() {
@@ -3546,7 +3610,7 @@ function resetZoom() { zoom.z = 1; zoom.x = 0; zoom.y = 0; applyZoom(); sharpenL
 $("zoomReset").addEventListener("click", () => { resetZoom(); backToMusic(); });
 const touches = new Map();
 let pinch = null, panning = null;
-const isControl = (e) => e.target.closest && e.target.closest("button, input, label, textarea, select, .floatbar, .unlock, .modebar, .note-input");
+const isControl = (e) => e.target.closest && e.target.closest("button, input, label, textarea, select, .floatbar, .unlock, .modebar, .note-input, .pager");
 stand.addEventListener("pointerdown", (e) => {
   if (isControl(e) || e.pointerType === "pen") return; // the Pencil writes; fingers zoom
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -3592,7 +3656,7 @@ stand.addEventListener("wheel", (e) => {
 let down = null;
 stand.addEventListener("pointerdown", (e) => {
   if (e.button > 0 || locked) return;
-  if (e.target.closest && e.target.closest("button, input, label, .markbar, .replaybar, .unlock, .modebar")) { down = null; return; } // controls over the music
+  if (e.target.closest && e.target.closest("button, input, label, .markbar, .replaybar, .unlock, .modebar, .pager")) { down = null; return; } // controls over the music
   if (pinch || touches.size > 1) { down = null; return; } // two fingers: a pinch
   down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
   // press and hold a bar: "I'm here" (not while marking, picking a loop, or zoomed in and moving the page)

@@ -63,7 +63,9 @@ Everything written so far for the release, and what's left. The app will launch 
   run-throughs, misread notes corrected from your playing (strictly); pencil marks taken out before reading.
 - 0.8.0.2–0.8.0.3: calibration (tried in 0.8) removed; fixes from a whole practice session (rest turns on two-piano
   scores, stuck following, boxes on badly read pages).
-- 1.1 (next upload, build 19): Learn from my playing looks back over each session with hindsight and keeps the
+- 1.1.1 (next upload, build 20; build 19 was 1.1, if it wasn't sent, send 1.1.1 instead): a scroll bar under the music
+  for long pieces (slide along it: a picture of each page with its bars and bookmarks; let go to go there).
+- 1.1 (build 19): Learn from my playing looks back over each session with hindsight and keeps the
   passages it is sure of; following then listens for the pianist's own playing there beside the sheet music (on the
   owner's Schumann recordings about +1 to +4 points of the right bar, more with more practice recorded).
 - 1.0 (build 18, live): following keeps several guesses about where you are alive and moves only when one

@@ -203,6 +203,10 @@
         <span id="hearTime" class="rp-time">bar 1</span>
         <button id="hearClose" class="btn small primary" type="button">Done</button>
       </div>
+      <div class="pager" id="pager" role="slider" tabindex="0" aria-label="Pages: drag along the line to move through the piece" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" hidden>
+        <div class="pager-peek" aria-hidden="true"><div class="peek-pic"></div><div class="peek-words"><b class="peek-title"></b><small class="peek-text"></small></div></div>
+        <div class="pager-track"><div class="pager-ticks"></div><div class="pager-fill"></div><div class="pager-dots"></div><div class="pager-knob"></div></div>
+      </div>
       <div class="zoom-chip" id="zoomChip" hidden><span id="zoomText">100%</span><button id="zoomReset" class="btn small" type="button" aria-label="Back to the whole page">Whole page</button></div>
       <button id="unlockBtn" class="unlock" type="button" hidden aria-label="Hold to unlock"><svg class="i"><use href="#i-lock"/></svg><span>Hold to unlock</span></button>
       <div class="sheet" id="sheet"></div>
@@ -312,7 +316,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 1.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 1.1.1 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -413,6 +417,7 @@
         <ul>
           <li><b>View</b>: two pages side by side when the iPad is sideways; half-page turns; <b>Lock for performing</b> (only the pedal turns pages; hold the lock button to unlock).</li>
           <li>A Bluetooth page-turn pedal works as forward and back. Tap the right side of the page to go forward, the left side to go back, or swipe.</li>
+          <li><b>Long pieces</b>: the faint line under the music is a scroll bar. Touch it and slide along: a small picture of each page shows with its bars and bookmarks; let go to go there. (A single tap only opens it, so a stray touch never jumps.) Or tap the page number at the top to go to a page, a bar or a bookmark.</li>
           <li><b>Pinch to zoom</b> with two fingers; while zoomed in, one finger moves the page around (taps still turn pages). <b>Whole page</b> at the bottom right goes back.</li>
         </ul>
       </details>

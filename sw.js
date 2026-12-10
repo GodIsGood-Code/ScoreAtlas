@@ -1,9 +1,9 @@
 // Keeps the app on the iPad so it works without Wi-Fi (at a venue, say). The PDFs, lessons and markings are already
 // on the iPad (store.js); this keeps the app's own files. Online, the newest version is always fetched (so updates show
 // at once); offline, or when the network is slow, the kept copy is used. The big PDF reader files are kept as they are.
-const CACHE = "page-turner-v15";
+const CACHE = "page-turner-v16";
 const FILES = [
-  "./", "index.html", "styles.css", "app.js", "listen.js", "store.js", "marks.js", "library.js", "share.js", "journal.js", "metronome.js", "pitch.js", "engine/notecheck.js", "pages.js", "importer.js", "reader.js", "engine/trouble.js",
+  "./", "index.html", "styles.css", "app.js", "listen.js", "store.js", "marks.js", "library.js", "share.js", "journal.js", "metronome.js", "pitch.js", "engine/notecheck.js", "pages.js", "importer.js", "reader.js", "pager.js", "engine/trouble.js",
   "audio/capture-worklet.js",
   "engine/features.js", "engine/fft.js", "engine/follower.js", "engine/belief.js", "engine/hearing.js", "engine/layout.js", "engine/barnumbers.js", "engine/learn.js", "engine/hindsight.js", "engine/notes.js", "engine/translate.js", "engine/autocorrect.js", "engine/marker.js",
   "engine/practice.js", "engine/recorder.js", "engine/score.js", "engine/scorelesson.js", "engine/search.js",

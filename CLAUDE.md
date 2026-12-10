@@ -19,10 +19,22 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · **1.1** (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · **1.1.1** (page scroll bar; iPad 1.1.1 build 20; current). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.1.1 (page scroll bar, iPad 1.1.1 build 20, 2026-12-10):** the owner asked for a scroll bar at the bottom to move
+  through long pieces faster ("the best and most aesthetic way"). `pager.js` (`Pager`), `#pager` in the stand: at rest
+  a faint 3 px line in the margin under the page with a brass segment for the page(s) showing and brass dots for
+  bookmarks; touched, it grows into a frosted pill (ticks between pages, a knob) and a card above the finger shows a
+  small picture of that page (`pageThumb`, about 150 × 194, kept per piece in `thumbs`, at most 60, drawn after the
+  finger rests 60 ms), "Page n of N", its bars (`pageInfo`: printed numbers of the sheet music's boxes on that page)
+  and bookmark names; letting go after a drag goes there (`goToPage`: a hint to the follower); a first tap only opens
+  it (a stray touch at the bottom of the page never jumps), a tap while open goes; closes 1.6 s after. role slider
+  (aria-valuetext), Home/End; arrows and Page Up/Down keep turning pages like the pedal. Only with 3+ pages, in idle
+  and Follow (not Teach, replay, Hear), hidden when locked or zoomed; never a page tap (`.pager` in `isControl` and the
+  tap filter). Bookmarks now load when a piece opens. `tests/pager.cjs` (light and dark, `--shots`). sw.js cache v16
+  (`pager.js` in the list).
 - **1.1 (Learn from my playing by hindsight, iPad 1.1 build 19, 2026-12-10):** the owner sent a new memo (10:40,
   memorized practice, scratchpad `deep/new/n.wav`, truth `tn.txt`, 178 judged moments; never commit) and asked to try
   solutions 1 and 2 from the deep dive and ship only what helps. **Shipped** (`engine/hindsight.js`, Searcher
@@ -924,7 +936,7 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - `store.js`: IndexedDB on the device: lessons keyed by PDF fingerprint plus page count (also `<key>|marks`,
   `<key>|practice`), the last opened PDF, the library and setlists.
 - `library.js`: the library panel (pieces and setlists; Share). `marks.js`: Pencil markings (stamps, text notes).
-  `sw.js`: offline (cache `page-turner-v15`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
+  `pager.js`: the page scroll bar (1.1.1). `sw.js`: offline (cache `page-turner-v16`; its file list is also what the iPad app copies). `pages.js`: Edit pages. `importer.js`: pairing added files.
   `metronome.js`: `Metronome` (beats, unit, subdiv, tap) and `TempoLadder`. `journal.js`: journal and `noteHistory`.
 - `mac/`: the ScoreAtlas Reader helper for the owner's Mac (see Test 16); no longer mentioned since 0.6.
 - `reader.js`: Read the music for me (see 0.6), `readNumbers` (0.6.2). `server/`: the reading server. `site/`: the website atlas619.com.
@@ -977,6 +989,8 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     checked against the performances; other performances followed with the takes: turns on time, no stray turns).
   - `NODE_PATH="$(npm root -g)" node tests/learn-takes.cjs`: the same in the browser with the Warm-ups recording (takes
     kept after Stop, the Piece panel says so, Follow listens with them, Forget clears them, setting off learns nothing).
+  - `NODE_PATH="$(npm root -g)" node tests/pager.cjs [--shots]`: the page scroll bar (opens without moving, drag and let
+    go, first tap only opens, Home/End, hidden when locked or zoomed), light and dark.
   - `NODE_PATH="$(npm root -g)" node tests/im-here.cjs`: I'm here, the last place kept, the speed test, the setting.
   - `NODE_PATH="$(npm root -g)" node tests/speed.cjs 1,4,6`: timings with the CPU slowed (older iPads).
   - `node tests/reader-server.mjs`: the reading server with a stand-in Audiveris (`tests/fake-audiveris.sh`): CORS,

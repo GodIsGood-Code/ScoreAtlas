@@ -733,3 +733,69 @@ a.btn { text-decoration: none; }
 .speed-test p b { color: var(--ink); }
 
 /* Calibrate to my piano */
+
+/* ---------- The page scrubber: a faint line under the music that opens into a scroll bar ---------- */
+.pager {
+  --a: 0; --w: 1; --k: .5; --x: 0px;
+  position: absolute; z-index: 4; left: 50%; bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-50%);
+  width: min(760px, calc(100% - 48px)); height: 28px;
+  touch-action: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  transition: height .2s ease;
+}
+.pager[data-open="true"] { height: 54px; }
+/* the frosted pill behind it, only while it's open */
+.pager::before {
+  content: ""; position: absolute; inset: 4px 0 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid var(--line); box-shadow: var(--panel-shadow);
+  opacity: 0; transform: scale(.94, .6); transform-origin: 50% 100%; transition: opacity .2s ease, transform .2s ease;
+}
+.pager[data-open="true"]::before { opacity: 1; transform: none; }
+.pager:focus-visible::before { opacity: 1; transform: none; outline: 2px solid var(--brass); outline-offset: 2px; }
+.pager-track {
+  position: absolute; left: 22px; right: 22px; bottom: 6px; height: 3px; border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  transition: bottom .2s ease, height .2s ease, background .2s;
+}
+.pager[data-open="true"] .pager-track { bottom: 27px; height: 6px; background: color-mix(in srgb, var(--ink) 11%, transparent); }
+/* where you are: the part of the piece showing */
+.pager-fill {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--a) * 100%); width: max(8px, calc(var(--w) * 100%));
+  border-radius: 3px; background: var(--brass); opacity: .75; transition: left .3s ease, width .3s ease, opacity .2s;
+}
+.pager[data-open="true"] .pager-fill { opacity: .35; }
+.pager-ticks i { position: absolute; top: 1px; bottom: 1px; width: 1px; margin-left: -.5px; background: var(--surface); opacity: 0; transition: opacity .2s; }
+.pager[data-open="true"] .pager-ticks i { opacity: .9; }
+.pager-dots i { position: absolute; top: -6px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--brass); transition: top .2s; }
+.pager[data-open="true"] .pager-dots i { top: -9px; }
+.pager-knob {
+  position: absolute; top: 50%; left: calc(var(--k) * 100%); width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--brass); box-shadow: 0 1px 2px rgba(40, 30, 10, .2), 0 3px 10px rgba(40, 30, 10, .18);
+  transform: scale(0); transition: transform .2s ease, left .3s ease;
+}
+.pager-knob::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--brass); }
+.pager[data-open="true"] .pager-knob { transform: none; }
+.pager[data-peek="true"] .pager-knob { left: var(--x); transform: scale(1.12); transition: transform .12s ease; }
+/* the card above the finger: a small picture of the page, its number, its bars and bookmarks */
+.pager-peek {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; width: 168px; padding: 8px 8px 9px;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--panel-shadow);
+  pointer-events: none; opacity: 0; transform: translate(-50%, 8px) scale(.96); transform-origin: 50% 100%;
+  transition: opacity .14s ease, transform .14s ease;
+}
+.pager[data-peek="true"] .pager-peek { opacity: 1; transform: translate(-50%, 0); }
+.peek-pic { width: 150px; height: 194px; display: grid; place-items: center; background: var(--well); border-radius: 7px; overflow: hidden; }
+.peek-pic canvas { display: block; max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 3px rgba(40, 30, 10, .18); transition: opacity .12s; }
+.peek-pic[data-loading="true"] canvas { opacity: .35; }
+.pager.dark-pages .peek-pic canvas { filter: invert(.92) hue-rotate(180deg); }
+.peek-words { display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 100%; text-align: center; }
+.peek-title { font: 600 16px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.pager-peek[data-current="true"] .peek-title { color: var(--brass-strong); }
+.peek-text { font-size: 13px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+body.locked .pager { display: none; }
+@media (max-width: 700px) { .pager { width: calc(100% - 24px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pager, .pager::before, .pager-track, .pager-fill, .pager-knob, .pager-peek, .pager-ticks i, .pager-dots i { transition: none; }
+}

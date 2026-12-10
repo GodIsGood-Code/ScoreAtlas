@@ -80,9 +80,9 @@ sheet music,page turner,piano,score,pdf,practice,follow,metronome,music stand,se
 
 (94 characters.)
 
-## What's New (version 1.1)
+## What's New (version 1.1.1)
 
-Following gets better the more you practice: after each session, ScoreAtlas looks back over it and learns how you play the passages it's sure of, then listens for your own playing there next time. (Settings → Learn from my playing; Piece → Forget what it learned.)
+A scroll bar for long pieces: slide along the line under the music to see each page and jump there. Following gets better the more you practice: after each session, ScoreAtlas looks back over it and learns how you play the passages it's sure of, then listens for your own playing there next time. (Settings → Learn from my playing; Piece → Forget what it learned.)
 
 ## What's New (version 1.0)
 
