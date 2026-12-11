@@ -1155,6 +1155,16 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   bars labeled by the 1.1 takes (with frame times), Transkun's notes compared per bar over every pass: written pitches
   never heard taken out, pitches heard in ≥ 80% of passes added; followed on another memo with Transkun (base 67.1 /
   80.9 / 69.8 / 79.2): 64.7–81.2, ties or worse (taking notes out: old 63.0); the fixes reach 5–37% of the other memo's
-  moments. Not shipped: the takes cover bars already followed well, and Transkun misses real notes. The auto-continue scheduled task
-  ("ScoreAtlas auto-continue (ideas 1-4, better reading)") is on for this list. No App Store upload until the owner says.
+  moments. Not shipped: the takes cover bars already followed well, and Transkun misses real notes. **Idea 2 measured**
+  (`deep/readerr.mjs`): in bars the takes cover, 80% of written pitches are heard; the wrong ones are spread out (a
+  semitone off 14.5%, over all pitch classes, so no key-signature misread; octave 17%); pages 5, 13, 14, 30 worst; only
+  144 of 545 bars have 4 quarters (rhythms misread): bars fitted back to the file's meter (shipn `FITMETER`) Transkun
+  73.5 / Basic Pitch 70.4 / sound 64.8 (ties); Audiveris's implicit-tuplets switch made bar lengths worse. Legato 2
+  (HF `guang-yang/legato-2`, code MIT, weights under Meta's Llama 3.2 license) is gated: needs the owner's Hugging Face
+  account that accepts the license (and "Built with Llama" credit if used): the owner's decision. **Idea 4 measured**:
+  notes 0.1 / 0.3 / 0.6 / 1.0 s late: 73.1 / 74.0 / 74.3 / 73.6 (flat: how soon notes come doesn't limit following).
+  **Idea 3** can't be measured on the memos (truth per 2 s window) and the wrong place, not the spot within the bar, is
+  the limit; it waits for run-through recordings with exact truth (idea 6). The auto-continue scheduled task
+  ("ScoreAtlas auto-continue (ideas 1-4, better reading)") is off (done until the owner answers). No App Store upload
+  until the owner says.
 - The repository is public: never commit the owner's sheet music or recordings.
