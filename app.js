@@ -104,7 +104,7 @@ const marks = new Marks({
 let setlist = null; // { list: { id, name, items }, index } while playing a setlist
 
 // Settings (kept on this iPad)
-const settings = { turnShift: 0, highlight: true, tapTurns: true, awake: true, theme: "auto", learn: true };
+const settings = { turnShift: 0, highlight: true, tapTurns: true, awake: true, theme: "auto", learn: true, notes: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("pt-settings") || "{}")); } catch {}
 const saveSettings = () => { try { localStorage.setItem("pt-settings", JSON.stringify(settings)); } catch {} };
 function applyTheme() {
@@ -178,7 +178,7 @@ async function openPdf(data, name) {
     updateLessonInfo();
     updateButtons();
     applyRead(key); // sheet music the reader brought back while this piece was closed
-    relayout(key); // bar boxes found by an older version: find them again
+    relayout(key).then(() => writtenNotes(key)); // bar boxes found by an older version: find them again
     loadLesson(`${key}|bookmarks`).then((b) => { if (state.key === key) { bookmarks = (b && b.list) || []; pager?.update(); } }, () => {});
   }
   return true;
@@ -3774,6 +3774,15 @@ async function relayout(key) {
     await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION, readByApp: sec.readByApp });
     if (state.key === key) toast(recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION ? "Back to the standard piano sound for this piece" : "Improved where the bars are on the pages", 2600);
   } catch { /* stays as it was */ }
+}
+
+// Following by notes (1.2) needs the written notes in played order with their frames (section.written): sheet music
+// added before 1.2 is made again, keeping what was learned from the pianist's playing
+async function writtenNotes(key) {
+  const sec = scoreSectionOf();
+  if (!settings.notes || !sec || !sec.scoreFile || sec.written || mode !== "idle" || state.key !== key) return;
+  try { await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: true, readByApp: sec.readByApp }); }
+  catch { /* follows by sound */ }
 }
 
 // The sample added by 0.5.3–0.5.4.1 came with sheet music that left out its line breaks, so its bar boxes were

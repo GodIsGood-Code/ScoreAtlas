@@ -90,6 +90,21 @@ export function scoreSection(score, settings = SCORE_SETTINGS) {
     section.measure[j] = order[section.played[j]];
     if (trust) section.trust[j] = trust[section.measure[j]];
   }
+  // The written notes in played order with the frame where each begins, for following by notes (engine/notematch.js)
+  {
+    const sorted = [...notes].sort((a, b) => a.t0 - b.t0 || a.midi - b.midi), n = sorted.length, src = section.source;
+    const written = { frame: new Int32Array(n), midi: new Uint8Array(n), t: new Float32Array(n) };
+    let j = 0, raw = 0;
+    for (let i = 0; i < n; i++) {
+      // the first frame at or after the onset (a frame describes the sound up to its time, see playedAt)
+      while (raw + 1 < frames.length && frames[raw].time - offset < sorted[i].t0 + 0.05) raw++;
+      while (j + 1 < src.length && src[j] < raw) j++;
+      written.frame[i] = j;
+      written.midi[i] = sorted[i].midi;
+      written.t[i] = sorted[i].t0;
+    }
+    section.written = written;
+  }
   delete section.source;
   section.sameAs = Int16Array.from(sameBars(score)); // bars with the same notes (see search.js opinions)
   return section;
