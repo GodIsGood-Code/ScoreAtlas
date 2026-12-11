@@ -63,7 +63,11 @@ Everything written so far for the release, and what's left. The app will launch 
   run-throughs, misread notes corrected from your playing (strictly); pencil marks taken out before reading.
 - 0.8.0.2–0.8.0.3: calibration (tried in 0.8) removed; fixes from a whole practice session (rest turns on two-piano
   scores, stuck following, boxes on badly read pages).
-- 1.1.2 (next upload, build 21; builds 19 (1.1) and 20 (1.1.1) only if they weren't sent: send 1.1.2 instead): what it
+- 1.2 (next upload, build 22; send this instead of builds 19–21 if they weren't sent): following by notes (Settings →
+  Listen for notes, beta): in the iPad app Transkun (MIT) listens on the Neural Engine through Core ML (the app's own
+  plugin, `native/plugins/transkun`: Xcode fetches nothing new, the model is inside it); in Safari Basic Pitch. The
+  first time Follow listens for notes, Core ML prepares the model for the iPad (a few seconds, once).
+- 1.1.2 (build 21; builds 19 (1.1) and 20 (1.1.1) only if they weren't sent: send 1.1.2 instead): what it
   learned from your playing can now overrule the tracker when they clearly disagree (finding the pianist again after a
   restart in a passage practiced before).
 - 1.1.1 (build 20): a scroll bar under the music

@@ -297,7 +297,7 @@
         <h3>While following</h3>
         <label class="switch"><input id="setHighlight" type="checkbox"><span><b>Highlight the bar being played</b><small>With sheet music added</small></span></label>
         <label class="switch"><input id="setLearn" type="checkbox"><span><b>Learn from my playing</b><small>After each session the app looks back over it and keeps the passages it is sure of, so following also listens for your own piano and touch there</small></span></label>
-        <label class="switch"><input id="setNotes" type="checkbox"><span><b>Listen for notes <span class="beta">Beta</span></b><small>With sheet music, follow by the notes you play as well as the sound. Uses more of the iPad's power; it listens more often when it has lost you</small></span></label>
+        <label class="switch"><input id="setNotes" type="checkbox"><span><b>Listen for notes <span class="beta">Beta</span></b><small>With sheet music, follow by the notes you play as well as the sound. Uses more of the iPad's power (in the iPad app it uses the iPad's AI chip); it listens more often when it has lost you</small></span></label>
         <p class="note" id="notesStatus" role="status" hidden></p>
         <label class="switch"><input id="setAwake" type="checkbox"><span><b>Keep the screen on</b><small>So the iPad doesn't dim while you play</small></span></label>
       </section>
@@ -318,7 +318,7 @@
       </section>
       <section class="group">
         <h3>About</h3>
-        <p class="note" id="aboutText">ScoreAtlas version 1.1.2 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
+        <p class="note" id="aboutText">ScoreAtlas version 1.2 · free · your music stays on this iPad (only PDFs you ask it to read, and pictures of where bar numbers are printed, go to its reader, and are deleted right after).</p>
         <div class="actions">
           <button id="tourAgain" class="btn small" type="button">Show the welcome tour</button>
           <a class="btn small" href="https://atlas619.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
@@ -334,7 +334,8 @@
             <li><b>PDF.js</b> (Mozilla) · Apache License 2.0 · shows the PDFs</li>
             <li><b>pdf-lib</b> (Andrew Dillon) · MIT License · Edit pages</li>
             <li><b>TensorFlow.js</b> (Google) · Apache License 2.0 · runs the note listener</li>
-            <li><b>Basic Pitch</b> (Spotify) · Apache License 2.0 · the note listener for Check my notes</li>
+            <li><b>Basic Pitch</b> (Spotify) · Apache License 2.0 · the note listener for Check my notes (and Listen for notes in Safari)</li>
+            <li class="app-only"><b>Transkun</b> (Yujia Yan) · MIT License · hears the notes for Listen for notes, on the iPad's AI chip</li>
             <li><b>fflate</b> (Arjun Barrett) · MIT License · opens .mxl and backup files</li>
             <li class="app-only"><b>Capacitor</b> (Ionic) · MIT License · makes ScoreAtlas an iPad app</li>
             <li><b>Atkinson Hyperlegible</b> (Braille Institute), <b>Fraunces</b> (Undercase Type) and <b>IBM Plex Mono</b> (IBM) · SIL Open Font License 1.1 · the typefaces</li>
@@ -393,6 +394,7 @@
           <li>Start anywhere, stop, repeat, go back or skip ahead: ScoreAtlas finds you again. After skipping, turn to that page yourself and it finds you within a second.</li>
           <li><b>I'm here</b>: press and hold a bar for half a second (with sheet music) and following goes on from that bar at once. When ScoreAtlas isn't listening yet, holding a bar starts Follow from there. Next time you open the piece on the page where you stopped, it expects you to pick up there.</li>
           <li><b>Learn from my playing</b> (Settings, on by default): after each session with sheet music, the app looks back over the whole session, knowing what came after each moment, and keeps the passages it is sure of (up to 20 minutes per piece, newest first). While following, your own playing of those bars counts beside the sheet music, so it gets better where you practice. It never adds places that aren't in the sheet music. Not with one hand only. <b>Piece → Forget what it learned</b> clears it.</li>
+          <li><b>Listen for notes</b> (Settings, beta): with sheet music, ScoreAtlas also hears which notes you play and looks for the bars that have them, so it finds you faster and gets lost less. It listens about once a second, more often when it has lost you, and less often if the iPad gets busy. In the iPad app it uses the iPad's AI chip (the first time takes a few seconds to get ready). If the iPad can't keep up, it follows by sound as before, and Settings says so. Settings also says how often it listened last time: those numbers help us tune it.</li>
           <li>Talking is ignored: ScoreAtlas hears when someone speaks and doesn't move the page for it.</li>
           <li><b>Run-throughs</b>: after half a minute of playing straight through, ScoreAtlas expects you to keep going at your tempo, so a smudged passage doesn't make it jump, and a page still turns on time. Stopping or turning a page yourself ends that.</li>
           <li><b>Misread notes corrected</b>: on a fast iPad, ScoreAtlas checks the notes after your sessions. When a note in the sheet music is played differently every single time, in at least three run-throughs on at least two days, it trusts your playing and corrects the note (and says so).</li>

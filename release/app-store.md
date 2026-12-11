@@ -80,7 +80,11 @@ sheet music,page turner,piano,score,pdf,practice,follow,metronome,music stand,se
 
 (94 characters.)
 
-## What's New (version 1.1.2)
+## What's New (version 1.2)
+
+Following by notes (beta): turn on Settings → Listen for notes and ScoreAtlas hears the notes you play, using the iPad's AI chip, and finds the bars they belong to, so it finds you faster and gets lost less. Following also gets better the more you practice: after each session it learns how you play the passages it's sure of. And a scroll bar for long pieces: slide along the line under the music to see each page and jump there.
+
+## What's New (version 1.1.2, not uploaded: folded into 1.2)
 
 A scroll bar for long pieces: slide along the line under the music to see each page and jump there. Following finds you faster after you start again in a passage you have played before. Following gets better the more you practice: after each session, ScoreAtlas looks back over it and learns how you play the passages it's sure of, then listens for your own playing there next time. (Settings → Learn from my playing; Piece → Forget what it learned.)
 

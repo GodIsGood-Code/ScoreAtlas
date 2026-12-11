@@ -22,7 +22,8 @@ let package = Package(
             path: "Sources/TranskunPlugin",
             resources: [
                 .copy("Resources/transkun.mlpackage"),
-                .copy("Resources/transkun-front.bin")
+                .copy("Resources/transkun-front.bin"),
+                .copy("Resources/LICENSE-transkun.txt")
             ]
         )
     ]

@@ -31,7 +31,7 @@ import { addPairs, translationFrom, applyTranslation } from "./engine/translate.
 import { addEvidence, corrections, applyCorrections } from "./engine/autocorrect.js";
 import { FeatureExtractor, SETTINGS as FX_SETTINGS } from "./engine/features.js";
 import { Pager } from "./pager.js";
-import { NoteListener } from "./notelisten.js";
+import { NoteListener, basicPitch, transkun, transkunPlugin } from "./notelisten.js";
 
 // the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
 const reader = new Reader({
@@ -1565,12 +1565,27 @@ function startNoteListening() {
   let test = {};
   try { test = { fail: !!localStorage.getItem("pt-test-notes-fail"), slow: +localStorage.getItem("pt-test-notes-slow") || 0, anySpeed: !!localStorage.getItem("pt-test-notes-any-speed") }; } catch {}
   const fol = follower;
-  noteListener = new NoteListener({
+  // in the iPad app, Transkun on the Neural Engine (option 1); elsewhere, or if it won't load, Basic Pitch
+  const plugin = transkunPlugin();
+  let triedTranskun = !!plugin;
+  const onStatus = (st) => {
+    if (triedTranskun && !st.listening && st.why && noteListener && noteListener.rec.name === "Transkun" && !noteListener.heardAny) {
+      // Transkun couldn't start on this iPad: listen with Basic Pitch instead
+      triedTranskun = false;
+      noteListener = make(basicPitch());
+      noteListener.start();
+      return;
+    }
+    notesState = st; showNotesStatus();
+  };
+  const make = (recognizer) => { fol.useNoteSettings(recognizer.follow); return new NoteListener({
     needs: () => (follower === fol ? fol.needsNotes() : "normal"),
     onNotes: (notes, upTo) => { if (follower === fol && mode === "follow") fol.hearNotes(notes, upTo); },
-    onStatus: (st) => { notesState = st; showNotesStatus(); },
+    onStatus,
+    recognizer,
     test,
-  });
+  }); };
+  noteListener = make(plugin ? transkun(plugin) : basicPitch());
   noteListener.start();
 }
 function stopNoteListening() {
@@ -1586,9 +1601,10 @@ function showNotesStatus() {
   let text = "";
   if (settings.notes && st) {
     const pace = (ps) => (ps >= 1.5 ? `${Math.round(ps)} times a second` : ps >= 0.9 ? "once a second" : `every ${Math.round(1 / ps)} seconds`);
-    if (st.last && st.perSecond > 0) text = `Last time it listened for notes about ${pace(st.perSecond)} (one listen took ${st.runSeconds.toFixed(2)} s).`;
+    const by = st.recognizer === "Transkun" ? " with Transkun" : "";
+    if (st.last && st.perSecond > 0) text = `Last time it listened for notes${by} about ${pace(st.perSecond)} (one listen took ${st.runSeconds.toFixed(2)} s).`;
     else if (!st.listening) text = st.why || "Following by sound.";
-    else if (st.perSecond > 0) text = `Listening for notes about ${pace(st.perSecond)} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
+    else if (st.perSecond > 0) text = `Listening for notes${by} about ${pace(st.perSecond)} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
   } else if (settings.notes) text = "Works with sheet music. It starts listening when you tap Follow.";
   el.textContent = text;
   el.hidden = !text;

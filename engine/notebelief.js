@@ -8,7 +8,9 @@
 // at `upTo`; estimateFrame moves that on by the frames played since.
 import { MATCH_SETTINGS } from "./notematch.js";
 
-export const NOTE_BELIEF = { tau: 0.05, slow: 0.3, fast: 2.5, eps: 0.01, rho: 0.5, pause: 1.5, pageB: 10, radius: 12, rel: 0 };
+export const NOTE_BELIEF = { tau: 0.05, slow: 0.3, fast: 2.5, eps: 0.01, rho: 0.5, pause: 1.5, pageB: 10, radius: 12, rel: 0, every: 0 };
+// every: the look interval tau was tuned for (s; 0: off). Each look's notes overlap the last ones (`window` s of notes);
+// looks further apart overlap less, so each counts more: tau × every / (time since the last update, at most `window`).
 
 export class NoteBelief {
   // searcher: the follower's Searcher (coarse places); lesson: the flattened lesson (pageAt); matcher: a NoteMatcher
@@ -77,7 +79,8 @@ export class NoteBelief {
     let low = Infinity;
     for (let c = 0; c < M; c++) if (cost[c] < low) low = cost[c];
     // (rel: when even the best place fits poorly, differences between places count less)
-    const tau = cfg.rel > 0 ? cfg.tau * Math.max(1, low / cfg.rel) : cfg.tau;
+    let tau = cfg.rel > 0 ? cfg.tau * Math.max(1, low / cfg.rel) : cfg.tau;
+    if (cfg.every > 0 && this.upTo > -Infinity) tau *= cfg.every / Math.min(win, Math.max(cfg.every / 4, upTo - this.upTo));
     let total = 0;
     for (let c = 0; c < M; c++) {
       const first = s.first[c];

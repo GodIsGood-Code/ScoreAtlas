@@ -967,6 +967,14 @@ export class Follower {
   // Notes heard (following by notes, 1.2): notes [{ t, midi }] with t in seconds on the frames' clock (frame.time),
   // heard up to time upTo (they arrive late: a transcriber needs some sound after a note). Any notes may be passed; the
   // last few seconds before upTo are used. Notes heard while someone talked are left out.
+  // Settings for the note recognizer in use (Transkun's notes are surer than Basic Pitch's): over cfg.notes, and its
+  // belief over cfg.notes.belief. Call before the first notes arrive.
+  useNoteSettings(over = {}) {
+    const N = this.cfg.notes || {};
+    this.cfg = { ...this.cfg, notes: { ...N, ...over, belief: { ...(N.belief || {}), ...(over.belief || {}) }, match: { ...(N.match || {}), ...(over.match || {}) } } };
+    this.noteBelief = null;
+  }
+
   hearNotes(notes, upTo) {
     const N = this.cfg.notes, L = this.lesson;
     if (!N || !L.written || !L.written.t.length) return;
