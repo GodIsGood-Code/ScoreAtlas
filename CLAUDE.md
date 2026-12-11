@@ -19,10 +19,46 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · 1.1.1 (page scroll bar; iPad 1.1.1 build 20) · **1.1.2** (takes overrule the tracker; iPad 1.1.2 build 21; current). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · 1.1.1 (page scroll bar; iPad 1.1.1 build 20) · 1.1.2 (takes overrule the tracker; iPad 1.1.2 build 21) · **1.2** (following by notes: Basic Pitch in Safari, Transkun on the iPad's Neural Engine; iPad 1.2 build 22; current, not uploaded: the owner uploads once option 1 is done; 1.1–1.1.2 were never uploaded). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.2 (following by notes, Transkun on the iPad, iPad 1.2 build 22, 2026-12-11; not uploaded):** spec/plan
+  `docs/superpowers/{specs,plans}/2026-12-11-note-following*` and `…-transkun-on-ipad*`. **Following by notes**
+  (Settings → Listen for notes, beta, off by default): score sections carry their written notes (`L.written`);
+  `engine/notematch.js` (`NoteMatcher`: notes heard in the last 2.5 s lined up with the written ones, pitch in chord,
+  octave exact, a cost per coarse place) and `engine/notebelief.js` (`NoteBelief`: a probability per coarse place moved
+  by the notes, after `sym/hmm.mjs`); follower `hearNotes(notes, upTo)` / `noteStep` (moves through the usual guards:
+  `startMass`, `decideMass`, `over`, `fitCost`, `anchorMass`, `runMass`, `chromaFit`, copies left to the tracker) and
+  `needsNotes()` (burst after restarts, flips, searching); `useNoteSettings(over)` per recognizer (none differ yet).
+  `notelisten.js` `NoteListener` with a recognizer: `basicPitch()` (pitch.js `hearWindow`, 22.05 kHz, 4 s windows, trim
+  0.25) or `transkun(plugin)` (44.1 kHz, 16 s windows, trim 0.15: on the old memo Transkun's clip notes match its
+  whole-recording notes 99% up to 0.1 s before a clip's end), `transkunPlugin()` only in the native app; incremental
+  recognizers get only the new samples (`sent`, base64 16-bit); if Transkun stops before any run, app.js starts Basic
+  Pitch instead. `engine/notepace.js` `NotePace`: about once a second, 2/s in bursts, at most 35% of the device's time,
+  backs off, stops (follow by sound) when too slow. The belief's tau 0.05 was tuned with looks every 0.25 s:
+  `every: 0.25` (follower `notes.belief`) scales it by the time since the last look (a fixed 0.0125 scored the same on
+  the memos but made 0.25 s looks 4x too sure: stray copy jumps in score-eval HEARD=1). Settings say how often it
+  listened last time and how long one listen took (the owner's iPad numbers). Memos at the real pace (notes 0.6 s late,
+  `deep/shipn.mjs` PACE=1; old / part 1 / part 2 / new): sound alone 58.9/71.6/57.8/70.2 = **64.6**; Basic Pitch
+  60.8/78.3/64.9/76.4 = **70.1**; Transkun's notes 67.1/80.9/69.8/79.2 = **74.3** (looks every 0.25 s 74.7; startMass
+  0.35 + chromaFit 1.3 74.1; decideMass 0.4 + over 2 74.2; chromaFit 0 73.2; the note-first prototype 79.9 with
+  whole-file notes). **Transkun on the iPad** (option 1, first half): `tools/transkun_export.py` (venv with transkun,
+  coremltools 9, soundfile, soxr) converts Transkun 2.0's network (MIT) to Core ML (`transkun.mlpackage`, 29 MB, iOS 15,
+  fp16 inside, fp32 outputs; fp16 onsets = fp32 on 6 memo clips) and writes the front end's tables
+  (`transkun-front.bin`); ONNX Runtime was dropped (CocoaPods only, would change the Xcode project). The FFT front end
+  (691 frames, hop 1024, window 4096, 6 windows, 229 mel bands) and the score matrix (values to 5e4, beyond fp16) stay
+  out of the model: `engine/transkun.js` (`features`, `scores`, `viterbi`, `decodeNotes`; front end matches Transkun's
+  to 1e-6, decoding identical on all 88 keys of a memo clip) and its Swift copy in `native/plugins/transkun/` (a local
+  Capacitor plugin, SPM: `TranskunPlugin.swift` start/push/listen/reset, `TranskunEngine.swift`: vDSP FFT checked
+  against a direct DFT at start, BLAS, Viterbi; the model compiled once into Application Support; license file
+  bundled). `npx cap sync` lists it in `CapApp-SPM/Package.swift` and `packageClassList`; `project.pbxproj` untouched.
+  **Never compiled or run here** (no Xcode): the owner's first build is the real test. Tests: `tests/transkun-unit.js`,
+  `tests/notes-follow.cjs` (Basic Pitch; recognizer missing; too slow; a stand-in Transkun plugin: 44.1 kHz pushes,
+  notes reach the follower, Settings name it; Transkun failing to start falls back to Basic Pitch), notematch/notebelief/
+  notepace units, `HEARD=1` score-eval/rondo/hindsight. Suites unchanged (24/24; 44/45 31/32 0 stray; 14/14; rondo
+  42/42; score-eval 34, HEARD 34). Also: `longerLook` only compares places with 10 s of history behind them (three
+  taught sections "faster" fixed). The iPad app's public/ files had lacked the 1.2 files: rebuilt. sw.js cache v19.
 - **1.1.2 (ideas 2–7 tested, takes overrule the tracker, iPad 1.1.2 build 21, 2026-12-10):** the owner picked ideas
   2–7 from the deep dive and asked to ship every one that helps. Tested in a copy of the engine with switches
   (scratchpad `deep/eng3`, `deep/NOTES3.md`; `deep/runall.sh`: old memo 16 × 90 s, both halves and the new memo whole;
@@ -1093,8 +1129,9 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - When the owner says **"stop."** they are running low on credits for the week: get to a checkpoint where a break makes
   sense (commit and push what works, note where things stand), then send a full report of where we are and an updated
   to-do list, and pause the auto-continue scheduled task. Pick it up again when they say so.
-- **1.2 in progress: following by notes** (spec `docs/superpowers/specs/2026-12-11-note-following-design.md`, plan
-  `docs/superpowers/plans/2026-12-11-note-following.md`; the owner approved it with the adaptive listening pace and
-  an opt-in "Listen for notes (beta)" setting). Work the plan's tasks in order; the auto-continue scheduled task
-  ("ScoreAtlas auto-continue (note following)") checks in hourly.
+- **Next: option 1, second half** (owner, 2026-12-11: "start working on option 1 … I'm not going to upload to the App
+  Store until we finish option 1"): the owner builds 1.2 in Xcode and reports whether Transkun runs and the Settings
+  numbers (how often, one listen's time); then the note-first follower (`sym/hmm.mjs`, 79.9% with Transkun notes vs
+  74.3% now) as the decider when Transkun listens, if it measures better without breaking copies and run-throughs.
+  The auto-continue scheduled task ("ScoreAtlas auto-continue (1.2 and option 1)") checks in hourly.
 - The repository is public: never commit the owner's sheet music or recordings.
