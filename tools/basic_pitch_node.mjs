@@ -5,6 +5,9 @@
 //     strictly); --raw also keeps the model's own output
 //     (RECORDING.bpraw.json) so other thresholds can be tried quickly:
 //   node tools/basic_pitch_node.mjs RECORDING.wav --from-raw --onset 0.5 --frame 0.3   (no TensorFlow needed)
+//   node tools/basic_pitch_node.mjs RECORDING.wav --windows 4 --every 1   live-like (following by notes, 1.2): only the
+//     last 4 s of sound heard alone, every 1 s; writes RECORDING.win4e1.json: [{ t, ms, notes: [[start, midi, dur,
+//     amp]] }] per window (t: the window's end; ms: how long the model took), for trying edge trims afterwards
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { readWav } from "../tests/engine-eval.js";
@@ -45,6 +48,20 @@ if (args.includes("--from-raw")) {
   const n = Math.min(samples.length, Math.round(secs * sampleRate));
   const audio = new Float32Array(Math.floor((n * 22050) / sampleRate));
   for (let i = 0; i < audio.length; i++) { const x = (i * sampleRate) / 22050, k = Math.floor(x), f = x - k; audio[i] = (samples[k] || 0) * (1 - f) + (samples[k + 1] || 0) * f; }
+  if (args.includes("--windows")) {
+    const W = opt("--windows", 4), every = opt("--every", 1), total = audio.length / 22050, out = [];
+    const bp = new BasicPitch(model), t0 = Date.now();
+    for (let t = W; t <= total; t += every) {
+      const frames = [], onsets = [], s0 = Date.now();
+      await bp.evaluateModel(audio.subarray(Math.round((t - W) * 22050), Math.round(t * 22050)), (f, o) => { for (const r of f) frames.push(r); for (const r of o) onsets.push(r); }, () => {});
+      const got = [];
+      for (const x of noteFramesToTime(outputToNotesPoly(frames, onsets, onset, frame, PITCH_SETTINGS.minFrames))) got.push([+(t - W + x.startTimeSeconds).toFixed(3), x.pitchMidi, +x.durationSeconds.toFixed(3), +x.amplitude.toFixed(3)]);
+      out.push({ t: +t.toFixed(3), ms: Date.now() - s0, notes: got });
+    }
+    fs.writeFileSync(file.replace(/\.wav$/, `.win${W}e${every}.json`), JSON.stringify(out));
+    console.log(`${total.toFixed(0)} s heard in ${out.length} windows of ${W} s in ${((Date.now() - t0) / 1000).toFixed(0)} s; tensors left: ${tf.memory().numTensors}`);
+    process.exit(0);
+  }
   // half-minute pieces, as in the app (pitch.js)
   const bp = new BasicPitch(model), total = audio.length / 22050, raw = [];
   const t0 = Date.now();

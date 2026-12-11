@@ -31,6 +31,7 @@ import { addPairs, translationFrom, applyTranslation } from "./engine/translate.
 import { addEvidence, corrections, applyCorrections } from "./engine/autocorrect.js";
 import { FeatureExtractor, SETTINGS as FX_SETTINGS } from "./engine/features.js";
 import { Pager } from "./pager.js";
+import { NoteListener } from "./notelisten.js";
 
 // the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
 const reader = new Reader({
@@ -607,6 +608,7 @@ async function startFollow() {
   ladder.seen = 0;
   sessionHands = hands;
   startRecording();
+  startNoteListening();
   updateButtons();
   updateModebar();
   try {
@@ -661,6 +663,7 @@ function noteLastPlace() {
 
 function stopMode(quiet = false) {
   if (mode === "teach") teach = null;
+  stopNoteListening();
   if (mode === "follow") noteLastPlace();
   if (mode === "replay") { stopReplay(); return; }
   if (mode === "follow") keepRecording();
@@ -1548,9 +1551,45 @@ let sessionStart = { turns: 0, page: 1 };
 let lastRecording = null; // { samples, rate, startTime, duration, log, sec, turns, firstPage }
 let replay = null; // { ctx, buf, src, playing, offset, t0, raf }
 
+// Listen for notes (1.2, beta setting): while following sheet music, the notes played are heard (notelisten.js) and
+// handed to the follower, at a pace that speeds up when it has lost the pianist and slows when the iPad can't keep up
+let noteListener = null, notesState = null; // notesState: the listener's last status, for Settings
+function startNoteListening() {
+  stopNoteListening();
+  const L = follower && follower.lesson;
+  if (!settings.notes || !L || !L.written || !L.written.t.length) return;
+  let test = {};
+  try { test = { fail: !!localStorage.getItem("pt-test-notes-fail"), slow: +localStorage.getItem("pt-test-notes-slow") || 0, anySpeed: !!localStorage.getItem("pt-test-notes-any-speed") }; } catch {}
+  const fol = follower;
+  noteListener = new NoteListener({
+    needs: () => (follower === fol ? fol.needsNotes() : "normal"),
+    onNotes: (notes, upTo) => { if (follower === fol && mode === "follow") fol.hearNotes(notes, upTo); },
+    onStatus: (st) => { notesState = st; showNotesStatus(); },
+    test,
+  });
+  noteListener.start();
+}
+function stopNoteListening() {
+  if (noteListener) noteListener.stop();
+  noteListener = null;
+}
+function showNotesStatus() {
+  const el = $("notesStatus");
+  if (!el) return;
+  const st = notesState;
+  let text = "";
+  if (settings.notes && st) {
+    if (!st.listening) text = st.why || "Following by sound.";
+    else if (st.perSecond > 0) text = `Listening for notes about ${st.perSecond >= 1.5 ? `${Math.round(st.perSecond)} times a second` : st.perSecond >= 0.9 ? "once a second" : `every ${Math.round(1 / st.perSecond)} seconds`} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
+  } else if (settings.notes) text = "Works with sheet music. It starts listening when you tap Follow.";
+  el.textContent = text;
+  el.hidden = !text;
+}
+window.pageTurner.notes = () => ({ state: notesState, listening: !!noteListener && !noteListener.stopped, heard: noteListener ? noteListener.notes.length : 0, est: follower ? follower.noteEst || null : null });
+
 function startRecording() {
   recorder = new Recorder();
-  mic.onSamples = (block, rate, time) => { if (recorder) recorder.push(block, rate, time); };
+  mic.onSamples = (block, rate, time) => { if (recorder) recorder.push(block, rate, time); if (noteListener) noteListener.push(block, rate, time); };
   sessionStart = { turns: turnLog.length, page: state.page };
 }
 
@@ -2379,6 +2418,8 @@ function showSettings() {
   $("setTap").checked = settings.tapTurns;
   $("setHighlight").checked = settings.highlight;
   $("setLearn").checked = settings.learn;
+  $("setNotes").checked = settings.notes;
+  showNotesStatus();
   $("setAwake").checked = settings.awake;
   for (const b of $("themeChoice").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.theme === settings.theme));
 }
@@ -2390,6 +2431,13 @@ $("turnShift").addEventListener("input", (e) => {
 });
 $("setTap").addEventListener("change", (e) => { settings.tapTurns = e.target.checked; saveSettings(); });
 $("setLearn").addEventListener("change", (e) => { settings.learn = e.target.checked; saveSettings(); });
+$("setNotes").addEventListener("change", (e) => {
+  settings.notes = e.target.checked;
+  saveSettings();
+  showNotesStatus();
+  if (settings.notes) writtenNotes(state.key);
+  if (mode === "follow") toast("Takes effect the next time you tap Follow", 1800);
+});
 $("setHighlight").addEventListener("change", (e) => { settings.highlight = e.target.checked; saveSettings(); if (!settings.highlight) marker.hidden = true; });
 $("setAwake").addEventListener("change", (e) => {
   settings.awake = e.target.checked;

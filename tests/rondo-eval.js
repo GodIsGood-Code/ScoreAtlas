@@ -11,6 +11,7 @@ import { readScore } from "../engine/score.js";
 import { scoreSection } from "../engine/scorelesson.js";
 import { Follower } from "../engine/follower.js";
 import { MeasureMarker } from "../engine/marker.js";
+import { heardFeeder } from "./heard.js";
 
 const PERF = "tests/output/perf", SC = "tests/output/scores";
 const LIVES = ["r_play", "r_fast", "r_slow", "r_bright", "r_rhodes", "r_mistakes", "r_voicing"];
@@ -29,9 +30,11 @@ for (const file of ["aba_rondo.musicxml", "omr/aba_rondo.mxl"]) {
     const fol = new Follower(lesson, { page: 1, onTurn: (page, why) => changes.push({ t: now, page, why }) });
     const marker = new MeasureMarker();
     let moves = 0, lastShown = -1;
+    const hear = heardFeeder(`${PERF}/${live}.wav`);
     for (const f of featuresOf(`${PERF}/${live}.wav`)) {
       now = f.time;
       fol.push(f);
+      hear(fol, now);
       const jumped = (fol.moves || 0) !== moves;
       moves = fol.moves || 0;
       const played = fol.status === "following" && !fol.unsure ? fol.lesson.played[fol.position] : -1;

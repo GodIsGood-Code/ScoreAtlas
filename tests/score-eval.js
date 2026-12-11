@@ -10,6 +10,7 @@ import { featuresOf } from "./engine-eval.js";
 import { readScore, playOrder, keepParts, withPageStarts } from "../engine/score.js";
 import { scoreSection } from "../engine/scorelesson.js";
 import { Follower } from "../engine/follower.js";
+import { heardFeeder } from "./heard.js";
 
 const PERF = process.env.PERF_DIR || "tests/output/perf";
 const SCORES = process.env.SCORES_DIR || "tests/output/scores";
@@ -38,7 +39,8 @@ function follow(lesson, wav, startPage = 1) {
   const changes = [];
   let now = 0;
   const fol = new Follower(lesson, { page: startPage, onTurn: (page, why) => changes.push({ t: now, page, why }) });
-  for (const f of frames(wav)) { now = f.time; fol.push(f); }
+  const hear = heardFeeder(wav);
+  for (const f of frames(wav)) { now = f.time; fol.push(f); hear(fol, now); }
   return changes;
 }
 

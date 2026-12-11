@@ -8,7 +8,7 @@
 // at `upTo`; estimateFrame moves that on by the frames played since.
 import { MATCH_SETTINGS } from "./notematch.js";
 
-export const NOTE_BELIEF = { tau: 0.05, slow: 0.3, fast: 2.5, eps: 0.01, rho: 0.5, pause: 1.5, pageB: 10, radius: 12 };
+export const NOTE_BELIEF = { tau: 0.05, slow: 0.3, fast: 2.5, eps: 0.01, rho: 0.5, pause: 1.5, pageB: 10, radius: 12, rel: 0 };
 
 export class NoteBelief {
   // searcher: the follower's Searcher (coarse places); lesson: the flattened lesson (pageAt); matcher: a NoteMatcher
@@ -36,6 +36,9 @@ export class NoteBelief {
   }
 
   setPage(page) { this.page = page; }
+
+  // The pianist flipped a page or showed where they are: a restart is likely at the next update
+  restart() { this.gap = true; }
 
   // frames of playing heard by the follower (call for every live frame that counts as playing, or in batches)
   played(frames = 1) { this.pending += frames; this.sinceUpTo += frames; }
@@ -67,21 +70,33 @@ export class NoteBelief {
     for (let c = 0; c < M; c++) cs[c + 1] = cs[c] + b[c];
     // jumps, toward the page showing
     const jump = this.gap ? cfg.rho : cfg.eps;
+    this.restarted = this.gap; // (this update followed a pause: a restart elsewhere is likely)
     this.gap = false;
     let pw = 0;
     for (let c = 0; c < M; c++) pw += this.pageOf[c] === this.page ? cfg.pageB : 1;
     let low = Infinity;
     for (let c = 0; c < M; c++) if (cost[c] < low) low = cost[c];
+    // (rel: when even the best place fits poorly, differences between places count less)
+    const tau = cfg.rel > 0 ? cfg.tau * Math.max(1, low / cfg.rel) : cfg.tau;
     let total = 0;
     for (let c = 0; c < M; c++) {
       const first = s.first[c];
       const from = Math.max(first, c - hi), to = c - lo + 1; // places that move here (not across a section's start)
-      const moved = to > from ? (cs[to] - cs[from]) / (hi - lo + 1) : 0;
+      let moved = to > from ? (cs[to] - cs[from]) / (hi - lo + 1) : 0;
+      // (the end of a section keeps what would move past it: the pianist stopped at the end, or holds the last chord)
+      if (c + 1 === M || s.first[c + 1] !== first) {
+        for (let k = Math.max(first, c - hi + 1); k <= c; k++) {
+          const past = hi - Math.max(lo, c - k + 1) + 1; // steps from k that would land past c
+          if (past > 0) moved += (b[k] * past) / (hi - lo + 1);
+        }
+      }
       const pred = (1 - jump) * moved + (jump * (this.pageOf[c] === this.page ? cfg.pageB : 1)) / pw;
-      next[c] = pred * Math.exp(-(cost[c] - low) / cfg.tau);
+      next[c] = pred * Math.exp(-(cost[c] - low) / tau);
       total += next[c];
     }
     if (!(total > 0)) return false;
+    this.cost = cost; // the notes' fit at each place (cost per note), and the best fit
+    this.low = low;
     for (let c = 0; c < M; c++) b[c] = next[c] / total;
     this.upTo = upTo;
     this.sinceUpTo = 0;

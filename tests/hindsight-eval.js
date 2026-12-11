@@ -10,6 +10,7 @@ import { featuresOf } from "./engine-eval.js";
 import { readScore, playOrder } from "../engine/score.js";
 import { scoreSection } from "../engine/scorelesson.js";
 import { Follower, FOLLOW_SETTINGS } from "../engine/follower.js";
+import { heardFeeder } from "./heard.js";
 import { PracticeLog } from "../engine/practice.js";
 import { hindsightTakes, keepTakes } from "../engine/hindsight.js";
 
@@ -64,7 +65,8 @@ for (const file of ["aba_repeat.musicxml", "omr/aba_repeat.mxl"]) {
     const changes = [];
     let now = 0;
     const fol = new Follower({ version: 2, sections: [sec] }, { page: 1, opinions: takes, onTurn: (page, why) => changes.push({ t: now, page, why }) });
-    for (const f of featuresOf(path.join(PERF, live + ".wav"))) { now = f.time; fol.push(f); }
+    const hear = heardFeeder(path.join(PERF, live + ".wav"));
+    for (const f of featuresOf(path.join(PERF, live + ".wav"))) { now = f.time; fol.push(f); hear(fol, now); }
     const errs = expected.map(({ t, page }) => { const hit = changes.find((c) => c.page === page && c.t >= t - 2.6 && c.t <= t + 0.3); return hit ? hit.t - t : null; });
     const extra = changes.filter((c) => !expected.some(({ t, page }) => c.page === page && c.t >= t - 2.6 && c.t <= t + 0.3));
     check(`${file} / ${live} with the takes: page turns on time`, errs.every((e) => e !== null) && !extra.length,
