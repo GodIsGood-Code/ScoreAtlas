@@ -1568,15 +1568,18 @@ function startNoteListening() {
   // in the iPad app, Transkun on the Neural Engine (option 1); elsewhere, or if it won't load, Basic Pitch
   const plugin = transkunPlugin();
   let triedTranskun = !!plugin;
+  // why Transkun isn't the one listening in the iPad app (Settings says so: the owner reports it)
+  let noTranskun = NATIVE && !plugin ? "this build of the app has no Transkun" : null;
   const onStatus = (st) => {
     if (triedTranskun && !st.listening && st.why && noteListener && noteListener.rec.name === "Transkun" && !noteListener.heardAny) {
       // Transkun couldn't start on this iPad: listen with Basic Pitch instead
       triedTranskun = false;
+      noTranskun = `Transkun didn't start: ${String(st.why).replace(/^The note recognizer couldn't load \((.*)\): following by sound\.$/, "$1")}`;
       noteListener = make(basicPitch());
       noteListener.start();
       return;
     }
-    notesState = st; showNotesStatus();
+    notesState = { ...st, noTranskun }; showNotesStatus();
   };
   const make = (recognizer) => { fol.useNoteSettings(recognizer.follow); return new NoteListener({
     needs: () => (follower === fol ? fol.needsNotes() : "normal"),
@@ -1601,10 +1604,11 @@ function showNotesStatus() {
   let text = "";
   if (settings.notes && st) {
     const pace = (ps) => (ps >= 1.5 ? `${Math.round(ps)} times a second` : ps >= 0.9 ? "once a second" : `every ${Math.round(1 / ps)} seconds`);
-    const by = st.recognizer === "Transkun" ? " with Transkun" : "";
-    if (st.last && st.perSecond > 0) text = `Last time it listened for notes${by} about ${pace(st.perSecond)} (one listen took ${st.runSeconds.toFixed(2)} s).`;
+    const by = st.recognizer ? ` with ${st.recognizer}` : "";
+    const why = st.noTranskun ? ` (${st.noTranskun}.)` : "";
+    if (st.last && st.perSecond > 0) text = `Last time it listened for notes${by} about ${pace(st.perSecond)} (one listen took ${st.runSeconds.toFixed(2)} s).${why}`;
     else if (!st.listening) text = st.why || "Following by sound.";
-    else if (st.perSecond > 0) text = `Listening for notes${by} about ${pace(st.perSecond)} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
+    else if (st.perSecond > 0) text = `Listening for notes${by} about ${pace(st.perSecond)} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.${why}`;
   } else if (settings.notes) text = "Works with sheet music. It starts listening when you tap Follow.";
   el.textContent = text;
   el.hidden = !text;

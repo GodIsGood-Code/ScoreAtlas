@@ -1135,10 +1135,22 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - When the owner says **"stop."** they are running low on credits for the week: get to a checkpoint where a break makes
   sense (commit and push what works, note where things stand), then send a full report of where we are and an updated
   to-do list, and pause the auto-continue scheduled task. Pick it up again when they say so.
-- **Next: option 1, second half** (owner, 2026-12-11: "start working on option 1 … I'm not going to upload to the App
-  Store until we finish option 1"): the owner builds 1.2 in Xcode and reports whether Transkun runs and the Settings
-  numbers (how often, one listen's time) and how following felt; then Claude fixes what the build turns up and sets
-  the listening pace from the iPad's numbers, and option 1 is done (the note-first decider was measured: a tie, not
-  shipped; see 1.2). The auto-continue scheduled task ("ScoreAtlas auto-continue (1.2 and option 1)") stays on (owner's
-  wish); until the iPad report arrives there is nothing for it to do.
+- **Next (owner, 2026-12-11 evening):** the owner's Settings photo said "about 2 times a second (one listen took
+  0.19 s)" with no "with Transkun": Basic Pitch listened (Safari, or the app without the plugin, or Transkun failed to
+  start). Settings now always names the recognizer and, in the iPad app, why Transkun isn't the one (missing from the
+  build, or its start error); the owner sends the next photo (and, if it says Transkun didn't start, the Xcode console).
+  Owner: following has a hard time, jumps to random places or to identical places on another page although a copy was
+  on the page being played; they picked ideas 1–4: **1** the app learns the notes from their playing (heard notes
+  aligned with the score by hindsight after each session, consistently misread written notes corrected), **2** a
+  better reading (build on Audiveris and fix it, or another reader; long research is fine), **3** notes for the exact
+  spot (fine tracking, highlight, turn timing), **4** hearing notes sooner; idea 6 (recordings of more pieces) after
+  their weekend. Measured on the memos (scratchpad `deep/copydiag.mjs`, `deep/NOTES4.md`): written note-for-note
+  copies cause almost none of the wrong moments (1 of 304 with Transkun's notes, 4 of 350 with Basic Pitch's); the
+  follower had just left the page holding the right bar in 10–13% of them (about half look-alikes by pitch);
+  preferring a place on the page showing in the note search, or a surer belief (0.7/0.8) to leave for a far page:
+  ties (Basic Pitch 70.1 → 70.4/70.6, Transkun 74.3 → 74.1), not shipped. What remains is look-alike passages the
+  reading got slightly wrong: ideas 1 and 2. Legato (arXiv 2506.19065, github.com/guang-yng/legato): 836M frozen
+  vision encoder + 101M decoder, ABC out, no bar positions, synthetic training; IMSLP piano scans TEDn 29.7: a
+  candidate second opinion on the notes inside Audiveris's bars, not a replacement. The auto-continue scheduled task
+  ("ScoreAtlas auto-continue (ideas 1-4, better reading)") is on for this list. No App Store upload until the owner says.
 - The repository is public: never commit the owner's sheet music or recordings.
