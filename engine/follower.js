@@ -648,6 +648,14 @@ export class Follower {
     let sounding = 0;
     for (const f of h) if (f.sounding) sounding++;
     if (sounding < 0.6 * h.length) return null;
+    // Only when every candidate has the whole stretch before it in its own section (leaving out the section's first
+    // second, where the playing only starts): a place near a section's start has less music before it, and what is
+    // there sounds unlike the same bars played on from before, so a copy deeper into another section would win
+    // unfairly (a section taught from beat 36 lost its bar 42 to the same bar's copy in a section from beat 0, on
+    // another page); the page showing decides then
+    const L = this.lesson, perFrame = Math.max(1, this.pace() || 1);
+    const room = Math.min(...alike.map((c) => (c.frame - L.startOf[c.frame] - FRAME_RATE) / perFrame));
+    if (room < h.length) return null;
     const { row } = this.searcher.search(h);
     if (!row) return null;
     const se = this.searcher;
