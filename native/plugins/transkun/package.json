@@ -1,0 +1,12 @@
+{
+  "name": "scoreatlas-transkun",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ScoreAtlas's note listening on the iPad: Transkun 2.0 (MIT) on Core ML. See docs/superpowers/specs/2026-12-11-transkun-on-ipad-design.md.",
+  "license": "MIT",
+  "capacitor": {
+    "ios": {
+      "src": "Sources"
+    }
+  }
+}

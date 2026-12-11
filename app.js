@@ -1576,6 +1576,8 @@ function startNoteListening() {
 function stopNoteListening() {
   if (noteListener) noteListener.stop();
   noteListener = null;
+  // Settings then tells how the last session went (the numbers the owner reports from the iPad)
+  if (notesState && notesState.listening) { notesState = { ...notesState, listening: false, last: true }; showNotesStatus(); }
 }
 function showNotesStatus() {
   const el = $("notesStatus");
@@ -1583,8 +1585,10 @@ function showNotesStatus() {
   const st = notesState;
   let text = "";
   if (settings.notes && st) {
-    if (!st.listening) text = st.why || "Following by sound.";
-    else if (st.perSecond > 0) text = `Listening for notes about ${st.perSecond >= 1.5 ? `${Math.round(st.perSecond)} times a second` : st.perSecond >= 0.9 ? "once a second" : `every ${Math.round(1 / st.perSecond)} seconds`} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
+    const pace = (ps) => (ps >= 1.5 ? `${Math.round(ps)} times a second` : ps >= 0.9 ? "once a second" : `every ${Math.round(1 / ps)} seconds`);
+    if (st.last && st.perSecond > 0) text = `Last time it listened for notes about ${pace(st.perSecond)} (one listen took ${st.runSeconds.toFixed(2)} s).`;
+    else if (!st.listening) text = st.why || "Following by sound.";
+    else if (st.perSecond > 0) text = `Listening for notes about ${pace(st.perSecond)} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
   } else if (settings.notes) text = "Works with sheet music. It starts listening when you tap Follow.";
   el.textContent = text;
   el.hidden = !text;
