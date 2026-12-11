@@ -1090,4 +1090,11 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 ## Working with the owner
 
 - Use plain language and give step-by-step instructions for anything they must do on GitHub or the iPad.
+- When the owner says **"stop."** they are running low on credits for the week: get to a checkpoint where a break makes
+  sense (commit and push what works, note where things stand), then send a full report of where we are and an updated
+  to-do list, and pause the auto-continue scheduled task. Pick it up again when they say so.
+- **1.2 in progress: following by notes** (spec `docs/superpowers/specs/2026-12-11-note-following-design.md`, plan
+  `docs/superpowers/plans/2026-12-11-note-following.md`; the owner approved it with the adaptive listening pace and
+  an opt-in "Listen for notes (beta)" setting). Work the plan's tasks in order; the auto-continue scheduled task
+  ("ScoreAtlas auto-continue (note following)") checks in hourly.
 - The repository is public: never commit the owner's sheet music or recordings.
