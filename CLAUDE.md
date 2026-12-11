@@ -41,6 +41,18 @@ Team into it, and their local copy then conflicts with our changes when they pul
   4, rhythm (onset density): one search +0.7 at best, −0.3 stronger, not tried further; idea 3, takes learned live
   (hindsight over the last 4 min every 2 min, 20 s behind): halves 71.6 (=) / 59.1 (+1.3), new 69.7 (−0.5), a tie at
   the cost of a look back while playing. sw.js cache v17.
+- **Deep research (2026-12-11): following by notes** (owner asked for the best long-term solution, even if it takes
+  weeks; nothing shipped; scratchpad `deep/NOTES4.md`, `sym/`). **Bass/treble split diagnosed**: rescaling its costs to
+  the chroma background (fixed thresholds) gave 64.7 (tie; old +4.9, part 2 −4.3), a silent register neutral 63.3: a
+  noisy stand-in for "which octave". **Notes**: the memos transcribed with Transkun (MIT, 13.6M params, 16 s segments;
+  not the truth's transcriber) and aligned note for note with the reading (pitch-in-chord, octave exact; `sym/sym.mjs`):
+  one search right old 84.7 / new 76.0 / p1 79.0 / p2 71.4% vs chroma 58.6 / 60.5 / 60.5 / 47.5 (right/wrong cost 0.46–0.61
+  vs 0.92–1.02); pitch classes only 30% (octaves matter); notes 1 s late 83.6, 2 s 79.0; only the last 16 s of sound
+  transcribed (live-like) 84.8 (8 s clips 47, 4 s 37: the model needs its 16 s); Basic Pitch notes 67–70. In the
+  current follower (notes folded into the search, w 0.5, 1 s late): 71.2 mean (67.1/73.0/78.3/66.2 vs 64.6). A
+  **note-first follower prototype** (`sym/hmm.mjs`: a belief over the written timeline moved by the notes heard, 1 s
+  late): 81.4/80.9/82.4/74.8 = **79.9%** (Basic Pitch 73.0). Cost: 2.4 s per 16 s clip on 4 server cores (iPad speed
+  unknown: needs Core ML). Not checked: identical copies in run-throughs, turn timing, synthetic suites.
 - **1.1.1 (page scroll bar, iPad 1.1.1 build 20, 2026-12-10):** the owner asked for a scroll bar at the bottom to move
   through long pieces faster ("the best and most aesthetic way"). `pager.js` (`Pager`), `#pager` in the stand: one dot
   per page, evenly spaced (owner's follow-up; `--dot` 2–5 px, half the space between dots, `--dot-open` when open), in
