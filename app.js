@@ -729,6 +729,10 @@ function onFrame(frame) {
     teach.frames.push({ chroma: frame.chroma, onset: frame.onset, sounding: frame.sounding });
     if (teach.frames.length % 25 === 0) updateModebar();
   } else if (mode === "follow" && follower) {
+    // (frames held up a third of a second or more: the iPad is busy, page drawing stutters; listen for notes less often)
+    const wall = performance.now();
+    if (noteListener && lastFrameWall && wall - lastFrameWall > 330) noteListener.fellBehind();
+    lastFrameWall = wall;
     const st = follower.push(frame);
     if (practice) {
       const sure = follower.status === "following" && !follower.unsure;
@@ -1553,7 +1557,7 @@ let replay = null; // { ctx, buf, src, playing, offset, t0, raf }
 
 // Listen for notes (1.2, beta setting): while following sheet music, the notes played are heard (notelisten.js) and
 // handed to the follower, at a pace that speeds up when it has lost the pianist and slows when the iPad can't keep up
-let noteListener = null, notesState = null; // notesState: the listener's last status, for Settings
+let noteListener = null, notesState = null, lastFrameWall = 0; // notesState: the listener's last status, for Settings
 function startNoteListening() {
   stopNoteListening();
   const L = follower && follower.lesson;
