@@ -37,15 +37,24 @@ export function transkunPlugin() {
 }
 
 export function transkun(plugin) {
+  let info = {}, steps = null;
   return {
     name: "Transkun", rate: 44100, settings: LISTEN_TRANSKUN, incremental: true,
     async load() {
-      await plugin.start();
+      info = (await plugin.start()) || {};
+      steps = info.steps || null;
       await plugin.reset();
+    },
+    // Where the time of the last look went, and whether this is a test build from Xcode (slower): for Settings
+    detail() {
+      const s = steps && steps.length === 3 ? `sound ${steps[0].toFixed(2)} s, network ${steps[1].toFixed(2)} s, notes ${steps[2].toFixed(2)} s` : "";
+      const b = info.build === "test build" ? "a test build from Xcode" : "";
+      return [s, b].filter(Boolean).join("; ");
     },
     async hear(fresh) {
       if (fresh.length) await plugin.push({ samples: toBase64(fresh) });
       const r = await plugin.listen();
+      if (r.steps) steps = r.steps;
       const f = r.notes || [], out = [];
       for (let i = 0; i + 2 < f.length; i += 3) out.push({ t: f[i], midi: f[i + 1], dur: f[i + 2], amp: 1 });
       return out;
@@ -128,21 +137,28 @@ export class NoteListener {
       await this.wait(this.test.slow);
       const took = (performance.now() - t0) / 1000;
       this.pace = this.test.anySpeed ? new NotePace(0.1, { ...PACE, slowRun: Infinity, backoff: 1, slowest: 0 }) : new NotePace(took);
+      this.took = took;
     } catch (err) {
       return this.stop(`The note recognizer couldn't load (${err.message || err}): following by sound.`);
     }
     if (this.stopped) return;
-    if (this.pace.stopped) return this.stop("This device is too slow to listen for notes: following by sound.");
+    if (this.pace.stopped) return this.stop(`This device is too slow to listen for notes (one listen took ${this.took.toFixed(2)} s${this.detail()}): following by sound.`);
     this.status();
     this.schedule();
   }
 
   wait(s) { return s ? new Promise((r) => setTimeout(r, s * 1000)) : null; }
 
+  // ": sound 0.12 s, network 0.20 s, …" when the recognizer says where a listen's time went (Transkun), else ""
+  detail() {
+    const d = this.rec.detail ? this.rec.detail() : "";
+    return d ? `: ${d}` : "";
+  }
+
   schedule() {
     if (this.stopped) return;
     const i = this.pace.interval(this.needs ? this.needs() : "normal");
-    if (i === null) return this.stop("Listening for notes fell behind: following by sound until you tap Follow again.");
+    if (i === null) return this.stop(`Listening for notes fell behind (one listen took ${(this.pace.last || 0).toFixed(2)} s${this.detail()}): following by sound until you tap Follow again.`);
     this.timer = setTimeout(() => this.run(), i * 1000);
   }
 

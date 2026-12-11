@@ -1574,7 +1574,7 @@ function startNoteListening() {
     if (triedTranskun && !st.listening && st.why && noteListener && noteListener.rec.name === "Transkun" && !noteListener.heardAny) {
       // Transkun couldn't start on this iPad: listen with Basic Pitch instead
       triedTranskun = false;
-      noTranskun = `Transkun didn't start: ${String(st.why).replace(/^The note recognizer couldn't load \((.*)\): following by sound\.$/, "$1")}`;
+      noTranskun = `Transkun didn't start: ${String(st.why).replace(/^The note recognizer couldn't load \((.*)\): following by sound\.$/, "$1").replace(/: following by sound\.$/, "")}`;
       noteListener = make(basicPitch());
       noteListener.start();
       return;
