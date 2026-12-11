@@ -42,8 +42,14 @@ Team into it, and their local copy then conflicts with our changes when they pul
   listened last time and how long one listen took (the owner's iPad numbers). Memos at the real pace (notes 0.6 s late,
   `deep/shipn.mjs` PACE=1; old / part 1 / part 2 / new): sound alone 58.9/71.6/57.8/70.2 = **64.6**; Basic Pitch
   60.8/78.3/64.9/76.4 = **70.1**; Transkun's notes 67.1/80.9/69.8/79.2 = **74.3** (looks every 0.25 s 74.7; startMass
-  0.35 + chromaFit 1.3 74.1; decideMass 0.4 + over 2 74.2; chromaFit 0 73.2; the note-first prototype 79.9 with
-  whole-file notes). **Transkun on the iPad** (option 1, first half): `tools/transkun_export.py` (venv with transkun,
+  0.35 + chromaFit 1.3 74.1; decideMass 0.4 + over 2 74.2; chromaFit 0 73.2). **Note-first follower measured, not shipped** (option 1, second
+  half): the prototype's 79.9 had judged the old memo leniently (another copy's bars accepted; the follower is judged
+  strictly there): strictly, with looks every 0.25 s and notes 0.6 s late, 66.8/83.0/74.8/80.9 = 76.4 against the
+  follower's 75.3 at the same looks (74.3 at the app's pace): about +1, mixed (part 2 +4.6, old −2.5), within this
+  test's noise, and letting a belief decide alone hopped between copies before. Notes vetoing sound-only jumps: +0.5
+  (noise). Listening faster (with `every`): 1 a second / 4 in bursts 73.9, 2 / 4 74.7 (Basic Pitch 1 / 4 70.9): ties,
+  pace kept. Scratchpad `deep/NOTES4.md`; `deep/shipn.mjs` now merges `B_`/`M_` settings over the shipped ones (it
+  had dropped `every` when none were given). **Transkun on the iPad** (option 1, first half): `tools/transkun_export.py` (venv with transkun,
   coremltools 9, soundfile, soxr) converts Transkun 2.0's network (MIT) to Core ML (`transkun.mlpackage`, 29 MB, iOS 15,
   fp16 inside, fp32 outputs; fp16 onsets = fp32 on 6 memo clips) and writes the front end's tables
   (`transkun-front.bin`); ONNX Runtime was dropped (CocoaPods only, would change the Xcode project). The FFT front end
@@ -87,7 +93,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   transcribed (live-like) 84.8 (8 s clips 47, 4 s 37: the model needs its 16 s); Basic Pitch notes 67–70. In the
   current follower (notes folded into the search, w 0.5, 1 s late): 71.2 mean (67.1/73.0/78.3/66.2 vs 64.6). A
   **note-first follower prototype** (`sym/hmm.mjs`: a belief over the written timeline moved by the notes heard, 1 s
-  late): 81.4/80.9/82.4/74.8 = **79.9%** (Basic Pitch 73.0). Cost: 2.4 s per 16 s clip on 4 server cores (iPad speed
+  late): 81.4/80.9/82.4/74.8 = **79.9%** (Basic Pitch 73.0; judged leniently on the old memo: strictly 76.4, see 1.2). Cost: 2.4 s per 16 s clip on 4 server cores (iPad speed
   unknown: needs Core ML). Not checked: identical copies in run-throughs, turn timing, synthetic suites.
 - **1.1.1 (page scroll bar, iPad 1.1.1 build 20, 2026-12-10):** the owner asked for a scroll bar at the bottom to move
   through long pieces faster ("the best and most aesthetic way"). `pager.js` (`Pager`), `#pager` in the stand: one dot
@@ -1131,7 +1137,8 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   to-do list, and pause the auto-continue scheduled task. Pick it up again when they say so.
 - **Next: option 1, second half** (owner, 2026-12-11: "start working on option 1 … I'm not going to upload to the App
   Store until we finish option 1"): the owner builds 1.2 in Xcode and reports whether Transkun runs and the Settings
-  numbers (how often, one listen's time); then the note-first follower (`sym/hmm.mjs`, 79.9% with Transkun notes vs
-  74.3% now) as the decider when Transkun listens, if it measures better without breaking copies and run-throughs.
-  The auto-continue scheduled task ("ScoreAtlas auto-continue (1.2 and option 1)") checks in hourly.
+  numbers (how often, one listen's time) and how following felt; then Claude fixes what the build turns up and sets
+  the listening pace from the iPad's numbers, and option 1 is done (the note-first decider was measured: a tie, not
+  shipped; see 1.2). The auto-continue scheduled task ("ScoreAtlas auto-continue (1.2 and option 1)") was paused once
+  everything that doesn't need the owner's iPad was done.
 - The repository is public: never commit the owner's sheet music or recordings.
