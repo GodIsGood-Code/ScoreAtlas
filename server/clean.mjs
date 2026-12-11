@@ -81,14 +81,18 @@ function binarize(gray) {
 // Pencil markings (fingerings, words written in): on a cleaned page printed ink reaches near-black in its middle,
 // pencil never does (its darkest parts stay mid-gray). Every connected mark that never gets that dark is taken out.
 // A pencil line that crosses printed ink joins it and stays (only the parts away from the print go).
-export function removePencil(gray, w, h, { mark = 230, core = 40, minCore = 0.02 } = {}) {
+// ledgers: short, flat, straight marks are kept (ledger lines: printed thin, so they never reach near-black on a scan;
+// erasing them leaves high and low notes without their lines, 5-30 a page on the owner's Henle). Off by default: on
+// the Henle, Audiveris then read the notes a little better (one look by notes 73.9 -> 75.0% right) but following on
+// the memos came out a little worse (sound 64.6 -> 63.0, Transkun 74.3 -> 73.6). Sizes at 300 dpi.
+export function removePencil(gray, w, h, { mark = 230, core = 40, minCore = 0.02, ledgers = false, scale = 1 } = {}) {
   const label = new Int32Array(w * h).fill(-1);
   const stack = new Int32Array(w * h);
   let removed = 0;
   const pix = [];
   for (let start = 0; start < w * h; start++) {
     if (label[start] !== -1 || gray[start] >= mark) continue;
-    let sp = 0, cores = 0;
+    let sp = 0, cores = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
     pix.length = 0;
     stack[sp++] = start;
     label[start] = 1;
@@ -97,6 +101,10 @@ export function removePencil(gray, w, h, { mark = 230, core = 40, minCore = 0.02
       pix.push(i);
       if (gray[i] < core) cores++;
       const x = i % w, y = (i - x) / w;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
       for (let dy = -1; dy <= 1; dy++) {
         const yy = y + dy;
         if (yy < 0 || yy >= h) continue;
@@ -108,7 +116,9 @@ export function removePencil(gray, w, h, { mark = 230, core = 40, minCore = 0.02
         }
       }
     }
-    if (cores < Math.max(3, minCore * pix.length)) {
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+    const flat = ledgers && ch <= 10 * scale && cw >= 12 * scale && cw <= 100 * scale && cw >= 3 * ch;
+    if (!flat && cores < Math.max(3, minCore * pix.length)) {
       for (const i of pix) gray[i] = 255;
       removed += pix.length;
     }
@@ -116,7 +126,7 @@ export function removePencil(gray, w, h, { mark = 230, core = 40, minCore = 0.02
   return removed;
 }
 
-export function cleanPage(img, { straight = true, contrast = true, bw = false, pencil = true } = {}) {
+export function cleanPage(img, { straight = true, contrast = true, bw = false, pencil = true, ledgers = false } = {}) {
   let gray = img.gray;
   let curved = 0;
   if (straight) {
@@ -138,7 +148,7 @@ export function cleanPage(img, { straight = true, contrast = true, bw = false, p
     }
   }
   if (contrast) gray = levels(gray === img.gray ? Uint8Array.from(gray) : gray);
-  if (pencil && contrast) removePencil(gray, img.w, img.h);
+  if (pencil && contrast) removePencil(gray, img.w, img.h, { ledgers, scale: (img.dpi || 300) / 300 });
   if (bw) gray = binarize(gray === img.gray ? Uint8Array.from(gray) : gray);
   return { w: img.w, h: img.h, gray, curved, dpi: img.dpi };
 }
@@ -198,5 +208,5 @@ export async function cleanPdf(inFile, outFile, opts = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [a, b, ...flags] = process.argv.slice(2);
   const dpiFlag = flags.find((f) => f.startsWith("--dpi="));
-  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), pencil: !flags.includes("--no-pencil"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
+  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), pencil: !flags.includes("--no-pencil"), ledgers: flags.includes("--ledgers"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
 }

@@ -110,6 +110,22 @@ check("server/layout.js is the same as engine/layout.js", fs.readFileSync(path.j
   const head = fs.readFileSync(out).subarray(0, 5).toString("latin1");
   check("pages are cleaned into a new PDF before reading", r.pages === 3 && head === "%PDF-", JSON.stringify(r));
 }
+{
+  // pencil (gray, never near-black) is taken out; a printed ledger line (gray on a scan too, but short, flat and
+  // straight) stays with the ledger rule; a notehead (black) always stays
+  const { removePencil } = await import("../server/clean.mjs");
+  const w = 200, h = 100, page = () => { const g = new Uint8Array(w * h).fill(255);
+    for (let y = 20; y < 26; y++) for (let x = 20; x < 54; x++) g[y * w + x] = 140; // ledger line 34 x 6 px
+    for (let a = 0; a < 6.3; a += 0.01) { const x = Math.round(120 + 25 * Math.cos(a)), y = Math.round(50 + 25 * Math.sin(a)); g[y * w + x] = g[y * w + x + 1] = 150; } // pencil circle
+    for (let y = 70; y < 80; y++) for (let x = 20; x < 34; x++) g[y * w + x] = 10; // notehead
+    return g; };
+  const g = page();
+  removePencil(g, w, h, { ledgers: true });
+  check("pencil is taken out, ledger lines (with the ledger rule) and notes stay", g[22 * w + 30] === 140 && g[50 * w + 145] === 255 && g[75 * w + 25] === 10);
+  const g2 = page();
+  removePencil(g2, w, h);
+  check("by default the ledger line goes with the pencil (as shipped)", g2[22 * w + 30] === 255 && g2[50 * w + 145] === 255 && g2[75 * w + 25] === 10);
+}
 
 console.log(results.join("\n"));
 server.close();
