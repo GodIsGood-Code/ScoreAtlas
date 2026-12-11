@@ -1151,6 +1151,10 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   ties (Basic Pitch 70.1 → 70.4/70.6, Transkun 74.3 → 74.1), not shipped. What remains is look-alike passages the
   reading got slightly wrong: ideas 1 and 2. Legato (arXiv 2506.19065, github.com/guang-yng/legato): 836M frozen
   vision encoder + 101M decoder, ABC out, no bar positions, synthetic training; IMSLP piano scans TEDn 29.7: a
-  candidate second opinion on the notes inside Audiveris's bars, not a replacement. The auto-continue scheduled task
+  candidate second opinion on the notes inside Audiveris's bars, not a replacement. **Idea 1 tried** (scratchpad `deep/learnnotes.mjs`):
+  bars labeled by the 1.1 takes (with frame times), Transkun's notes compared per bar over every pass: written pitches
+  never heard taken out, pitches heard in ≥ 80% of passes added; followed on another memo with Transkun (base 67.1 /
+  80.9 / 69.8 / 79.2): 64.7–81.2, ties or worse (taking notes out: old 63.0); the fixes reach 5–37% of the other memo's
+  moments. Not shipped: the takes cover bars already followed well, and Transkun misses real notes. The auto-continue scheduled task
   ("ScoreAtlas auto-continue (ideas 1-4, better reading)") is on for this list. No App Store upload until the owner says.
 - The repository is public: never commit the owner's sheet music or recordings.
