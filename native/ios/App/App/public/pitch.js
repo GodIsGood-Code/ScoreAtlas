@@ -109,3 +109,35 @@ export async function hearFrames(samples, rate) {
   }
   return { frames, rate: SR / 256 };
 }
+
+// One short window of sound (following by notes, 1.2): `samples` at 22,050 a second (a fixed length, so the graphics
+// chip builds its programs once). Returns the notes heard, [{ t (seconds from the window's start), midi, dur, amp }].
+let windowLength = null; // a padded length that works on the graphics chip
+export async function hearWindow(samples) {
+  let { bp, toMidi, backend } = await loadModel();
+  const SR = 22050;
+  let frames, onsets;
+  const run = (input) => {
+    frames = [];
+    onsets = [];
+    return bp.evaluateModel(input, (f, o) => { for (const r of f) frames.push(r); for (const r of o) onsets.push(r); }, () => {});
+  };
+  let done = false;
+  if (backend === "webgl") {
+    // (the graphics chip can't build the model's programs for some lengths: see hearNotes)
+    for (const len of windowLength ? [windowLength] : [samples.length, samples.length + SR / 2, samples.length + SR]) {
+      const input = new Float32Array(Math.max(len, samples.length));
+      input.set(samples);
+      try { await run(input); windowLength = len; done = true; break; } catch { /* try another length */ }
+    }
+  }
+  if (!done) {
+    if (backend !== "cpu") ({ bp, toMidi, backend } = await loadModel("cpu"));
+    await run(samples);
+  }
+  const P = PITCH_SETTINGS, out = [];
+  for (const n of toMidi.noteFramesToTime(toMidi.outputToNotesPoly(frames, onsets, P.onset, P.frame, P.minFrames))) {
+    if (n.startTimeSeconds < samples.length / SR) out.push({ t: n.startTimeSeconds, midi: n.pitchMidi, dur: n.durationSeconds, amp: n.amplitude });
+  }
+  return out;
+}

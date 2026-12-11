@@ -31,6 +31,7 @@ import { addPairs, translationFrom, applyTranslation } from "./engine/translate.
 import { addEvidence, corrections, applyCorrections } from "./engine/autocorrect.js";
 import { FeatureExtractor, SETTINGS as FX_SETTINGS } from "./engine/features.js";
 import { Pager } from "./pager.js";
+import { NoteListener, basicPitch, transkun, transkunPlugin } from "./notelisten.js";
 
 // the reading server's jobs (see "Read the music for me" below); set up first, before anything shows a status
 const reader = new Reader({
@@ -104,7 +105,7 @@ const marks = new Marks({
 let setlist = null; // { list: { id, name, items }, index } while playing a setlist
 
 // Settings (kept on this iPad)
-const settings = { turnShift: 0, highlight: true, tapTurns: true, awake: true, theme: "auto", learn: true };
+const settings = { turnShift: 0, highlight: true, tapTurns: true, awake: true, theme: "auto", learn: true, notes: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("pt-settings") || "{}")); } catch {}
 const saveSettings = () => { try { localStorage.setItem("pt-settings", JSON.stringify(settings)); } catch {} };
 function applyTheme() {
@@ -178,7 +179,7 @@ async function openPdf(data, name) {
     updateLessonInfo();
     updateButtons();
     applyRead(key); // sheet music the reader brought back while this piece was closed
-    relayout(key); // bar boxes found by an older version: find them again
+    relayout(key).then(() => writtenNotes(key)); // bar boxes found by an older version: find them again
     loadLesson(`${key}|bookmarks`).then((b) => { if (state.key === key) { bookmarks = (b && b.list) || []; pager?.update(); } }, () => {});
   }
   return true;
@@ -607,6 +608,7 @@ async function startFollow() {
   ladder.seen = 0;
   sessionHands = hands;
   startRecording();
+  startNoteListening();
   updateButtons();
   updateModebar();
   try {
@@ -661,6 +663,7 @@ function noteLastPlace() {
 
 function stopMode(quiet = false) {
   if (mode === "teach") teach = null;
+  stopNoteListening();
   if (mode === "follow") noteLastPlace();
   if (mode === "replay") { stopReplay(); return; }
   if (mode === "follow") keepRecording();
@@ -726,6 +729,10 @@ function onFrame(frame) {
     teach.frames.push({ chroma: frame.chroma, onset: frame.onset, sounding: frame.sounding });
     if (teach.frames.length % 25 === 0) updateModebar();
   } else if (mode === "follow" && follower) {
+    // (frames held up a third of a second or more: the iPad is busy, page drawing stutters; listen for notes less often)
+    const wall = performance.now();
+    if (noteListener && lastFrameWall && wall - lastFrameWall > 330) noteListener.fellBehind();
+    lastFrameWall = wall;
     const st = follower.push(frame);
     if (practice) {
       const sure = follower.status === "following" && !follower.unsure;
@@ -1548,9 +1555,65 @@ let sessionStart = { turns: 0, page: 1 };
 let lastRecording = null; // { samples, rate, startTime, duration, log, sec, turns, firstPage }
 let replay = null; // { ctx, buf, src, playing, offset, t0, raf }
 
+// Listen for notes (1.2, beta setting): while following sheet music, the notes played are heard (notelisten.js) and
+// handed to the follower, at a pace that speeds up when it has lost the pianist and slows when the iPad can't keep up
+let noteListener = null, notesState = null, lastFrameWall = 0; // notesState: the listener's last status, for Settings
+function startNoteListening() {
+  stopNoteListening();
+  const L = follower && follower.lesson;
+  if (!settings.notes || !L || !L.written || !L.written.t.length) return;
+  let test = {};
+  try { test = { fail: !!localStorage.getItem("pt-test-notes-fail"), slow: +localStorage.getItem("pt-test-notes-slow") || 0, anySpeed: !!localStorage.getItem("pt-test-notes-any-speed") }; } catch {}
+  const fol = follower;
+  // in the iPad app, Transkun on the Neural Engine (option 1); elsewhere, or if it won't load, Basic Pitch
+  const plugin = transkunPlugin();
+  let triedTranskun = !!plugin;
+  const onStatus = (st) => {
+    if (triedTranskun && !st.listening && st.why && noteListener && noteListener.rec.name === "Transkun" && !noteListener.heardAny) {
+      // Transkun couldn't start on this iPad: listen with Basic Pitch instead
+      triedTranskun = false;
+      noteListener = make(basicPitch());
+      noteListener.start();
+      return;
+    }
+    notesState = st; showNotesStatus();
+  };
+  const make = (recognizer) => { fol.useNoteSettings(recognizer.follow); return new NoteListener({
+    needs: () => (follower === fol ? fol.needsNotes() : "normal"),
+    onNotes: (notes, upTo) => { if (follower === fol && mode === "follow") fol.hearNotes(notes, upTo); },
+    onStatus,
+    recognizer,
+    test,
+  }); };
+  noteListener = make(plugin ? transkun(plugin) : basicPitch());
+  noteListener.start();
+}
+function stopNoteListening() {
+  if (noteListener) noteListener.stop();
+  noteListener = null;
+  // Settings then tells how the last session went (the numbers the owner reports from the iPad)
+  if (notesState && notesState.listening) { notesState = { ...notesState, listening: false, last: true }; showNotesStatus(); }
+}
+function showNotesStatus() {
+  const el = $("notesStatus");
+  if (!el) return;
+  const st = notesState;
+  let text = "";
+  if (settings.notes && st) {
+    const pace = (ps) => (ps >= 1.5 ? `${Math.round(ps)} times a second` : ps >= 0.9 ? "once a second" : `every ${Math.round(1 / ps)} seconds`);
+    const by = st.recognizer === "Transkun" ? " with Transkun" : "";
+    if (st.last && st.perSecond > 0) text = `Last time it listened for notes${by} about ${pace(st.perSecond)} (one listen took ${st.runSeconds.toFixed(2)} s).`;
+    else if (!st.listening) text = st.why || "Following by sound.";
+    else if (st.perSecond > 0) text = `Listening for notes${by} about ${pace(st.perSecond)} (one listen takes ${st.runSeconds.toFixed(2)} s)${st.mode === "burst" ? ", faster while it finds you" : ""}.`;
+  } else if (settings.notes) text = "Works with sheet music. It starts listening when you tap Follow.";
+  el.textContent = text;
+  el.hidden = !text;
+}
+window.pageTurner.notes = () => ({ state: notesState, listening: !!noteListener && !noteListener.stopped, heard: noteListener ? noteListener.notes.length : 0, est: follower ? follower.noteEst || null : null });
+
 function startRecording() {
   recorder = new Recorder();
-  mic.onSamples = (block, rate, time) => { if (recorder) recorder.push(block, rate, time); };
+  mic.onSamples = (block, rate, time) => { if (recorder) recorder.push(block, rate, time); if (noteListener) noteListener.push(block, rate, time); };
   sessionStart = { turns: turnLog.length, page: state.page };
 }
 
@@ -2379,6 +2442,8 @@ function showSettings() {
   $("setTap").checked = settings.tapTurns;
   $("setHighlight").checked = settings.highlight;
   $("setLearn").checked = settings.learn;
+  $("setNotes").checked = settings.notes;
+  showNotesStatus();
   $("setAwake").checked = settings.awake;
   for (const b of $("themeChoice").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.theme === settings.theme));
 }
@@ -2390,6 +2455,13 @@ $("turnShift").addEventListener("input", (e) => {
 });
 $("setTap").addEventListener("change", (e) => { settings.tapTurns = e.target.checked; saveSettings(); });
 $("setLearn").addEventListener("change", (e) => { settings.learn = e.target.checked; saveSettings(); });
+$("setNotes").addEventListener("change", (e) => {
+  settings.notes = e.target.checked;
+  saveSettings();
+  showNotesStatus();
+  if (settings.notes) writtenNotes(state.key);
+  if (mode === "follow") toast("Takes effect the next time you tap Follow", 1800);
+});
 $("setHighlight").addEventListener("change", (e) => { settings.highlight = e.target.checked; saveSettings(); if (!settings.highlight) marker.hidden = true; });
 $("setAwake").addEventListener("change", (e) => {
   settings.awake = e.target.checked;
@@ -3774,6 +3846,15 @@ async function relayout(key) {
     await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION, readByApp: sec.readByApp });
     if (state.key === key) toast(recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION ? "Back to the standard piano sound for this piece" : "Improved where the bars are on the pages", 2600);
   } catch { /* stays as it was */ }
+}
+
+// Following by notes (1.2) needs the written notes in played order with their frames (section.written): sheet music
+// added before 1.2 is made again, keeping what was learned from the pianist's playing
+async function writtenNotes(key) {
+  const sec = scoreSectionOf();
+  if (!settings.notes || !sec || !sec.scoreFile || sec.written || mode !== "idle" || state.key !== key) return;
+  try { await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: true, readByApp: sec.readByApp }); }
+  catch { /* follows by sound */ }
 }
 
 // The sample added by 0.5.3–0.5.4.1 came with sheet music that left out its line breaks, so its bar boxes were

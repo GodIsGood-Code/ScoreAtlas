@@ -14,6 +14,8 @@
 import { FRAME_RATE } from "./features.js";
 import { Searcher } from "./search.js";
 import { Belief } from "./belief.js";
+import { NoteMatcher, MATCH_SETTINGS } from "./notematch.js";
+import { NoteBelief, NOTE_BELIEF } from "./notebelief.js";
 
 export const FOLLOW_SETTINGS = {
   maxGap: 0.3, // seconds of silence kept; longer pauses are squeezed out of the lesson and ignored live
@@ -60,6 +62,25 @@ export const FOLLOW_SETTINGS = {
   // Sections learned from sheet music match real playing less closely than a taught playthrough (no pedal,
   // dynamics or timing in the written notes): real playing fits at about 0.35–0.6 of the background there,
   // random playing at about 0.65–0.9. The same checks, with these limits:
+  // Following by notes (1.2, engine/notebelief.js): with notes heard (hearNotes), a belief over places moved by them
+  // decides where the pianist is, through the usual guards. Without notes nothing changes.
+  notes: {
+    startMass: 0.5, // searching: start following at the belief's likeliest place when it holds this much ...
+    decideMass: 0.5, // following: move there when it holds this much ...
+    over: 3, // ... and this many times the belief near where the follower is ...
+    fitCost: 0.5, // ... and the notes fit there at most this badly (cost per note; noodling fits nowhere)
+    votes: 1, // ... in this many updates in a row
+    anchorMass: 0.8, // leaving the page the pianist turned to (or started on) takes this much
+    runMass: 0.8, // ... and so does leaving the place during a run-through
+    chromaFit: 1, // ... and the last seconds' sound fit there at least as well as where the follower is (times this; 0: off)
+    alike: 0.05, // a place on the page showing whose notes fit within this of the best is taken instead (copies)
+    lag: 1, // seconds the notes arrive late, when the frames carry no time
+    burstFor: 4, // seconds of faster listening after a restart, a jump or a page flip (see needsNotes)
+    // (tau 0.0125: the notes count 4x more than NOTE_BELIEF's, which was tuned with a look every 0.25 s; the app looks
+    // about once a second. Memos at the real pace, Basic Pitch 69.2 → 71.0%, Transkun 74.0%; 0.00625 71.5 / —, 0.025 69.9 / 74.1)
+    belief: { tau: 0.0125 }, // settings over NOTE_BELIEF
+    match: {}, // settings over MATCH_SETTINGS
+  },
   score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false, weakRatio: 0.76 },
   weakVotes: 3, // a so-so match on the page showing is taken once this many lookups in a row agree (see weakOnPage)
   runThrough: 30, // seconds of steady following that make it a run-through (0: never; 15 cost practice 4 points on the memo) ...
@@ -213,6 +234,8 @@ export function flatten(lesson) {
     if (sec.layout) flat.layout = sec.layout; // where each score measure is on the page
     if (sec.order) flat.order = sec.order; // played-order index -> score measure
     if (sec.sameAs) flat.sameAs = sec.sameAs; // score measure -> the first measure with the same notes
+    // the written notes (following by notes), in this lesson's frames
+    if (sec.fromScore && sec.written && !flat.written) flat.written = { frame: sec.written.frame.map((f) => f + at), midi: sec.written.midi, t: sec.written.t };
     flat.endOf.fill(at + sec.length, at, at + sec.length);
     flat.starts.push(at);
     flat.ends.push(at + sec.length);
@@ -376,7 +399,15 @@ export class Follower {
   push(frame) {
     const F = this.frames;
     // someone talking: as if it never happened (no pause, no lookup, no step)
-    if (frame.speech) return this.state();
+    if (frame.speech) {
+      // (notes heard while someone talks aren't trusted either, see hearNotes)
+      if (frame.time !== undefined) {
+        const sp = (this.speechSpans ||= []), last = sp[sp.length - 1];
+        if (last && frame.time - last[1] < 0.1) last[1] = frame.time; else sp.push([frame.time - 0.02, frame.time]);
+        while (sp.length && sp[0][1] < frame.time - 10) sp.shift();
+      }
+      return this.state();
+    }
     if (frame.sounding) {
       if (this.silentRun > F.pause) this.afterPause();
       this.silentRun = 0;
@@ -386,6 +417,7 @@ export class Follower {
       if (this.status === "waiting" || this.silentRun > F.maxGap) return this.state();
     }
     this.clock = (this.clock || 0) + 1;
+    if (frame.time !== undefined) this.lastTime = frame.time;
     this.recent.push(frame);
     if (this.recent.length > F.query) this.recent.shift();
     this.history.push(frame);
@@ -424,6 +456,7 @@ export class Follower {
 
   afterPause() {
     if (this.belief) this.belief.restart(false);
+    this.lastRestart = this.clock || 0;
     this.steady = 0; // a stop ends a run-through
     this.recent = []; // what was played before the pause may be from somewhere else
     this.history = [];
@@ -563,6 +596,7 @@ export class Follower {
     // they meant to start from, or turned to, until the music has been heard there)
     if (why === "jump" && this.anchor && this.anchor.seen && Math.abs(page - this.anchor.page) > 1) this.anchor = null;
     if (this.belief) this.belief.setPage(page);
+    if (this.noteBelief) this.noteBelief.setPage(page);
     if (this.onTurn) this.onTurn(page, why);
   }
 
@@ -616,6 +650,14 @@ export class Follower {
     let sounding = 0;
     for (const f of h) if (f.sounding) sounding++;
     if (sounding < 0.6 * h.length) return null;
+    // Only when every candidate has the whole stretch before it in its own section (leaving out the section's first
+    // second, where the playing only starts): a place near a section's start has less music before it, and what is
+    // there sounds unlike the same bars played on from before, so a copy deeper into another section would win
+    // unfairly (a section taught from beat 36 lost its bar 42 to the same bar's copy in a section from beat 0, on
+    // another page); the page showing decides then
+    const L = this.lesson, perFrame = Math.max(1, this.pace() || 1);
+    const room = Math.min(...alike.map((c) => (c.frame - L.startOf[c.frame] - FRAME_RATE) / perFrame));
+    if (room < h.length) return null;
     const { row } = this.searcher.search(h);
     if (!row) return null;
     const se = this.searcher;
@@ -924,8 +966,94 @@ export class Follower {
   // Playing straight through for a while (see runThrough): set back by any stop, jump, flip, "I'm here" or lost moment
   get inRunThrough() { return this.cfg.runThrough > 0 && (this.steady || 0) >= this.cfg.runThrough * FRAME_RATE; }
 
+  // Notes heard (following by notes, 1.2): notes [{ t, midi }] with t in seconds on the frames' clock (frame.time),
+  // heard up to time upTo (they arrive late: a transcriber needs some sound after a note). Any notes may be passed; the
+  // last few seconds before upTo are used. Notes heard while someone talked are left out.
+  // Settings for the note recognizer in use (Transkun's notes are surer than Basic Pitch's): over cfg.notes, and its
+  // belief over cfg.notes.belief. Call before the first notes arrive.
+  useNoteSettings(over = {}) {
+    const N = this.cfg.notes || {};
+    this.cfg = { ...this.cfg, notes: { ...N, ...over, belief: { ...(N.belief || {}), ...(over.belief || {}) }, match: { ...(N.match || {}), ...(over.match || {}) } } };
+    this.noteBelief = null;
+  }
+
+  hearNotes(notes, upTo) {
+    const N = this.cfg.notes, L = this.lesson;
+    if (!N || !L.written || !L.written.t.length) return;
+    if (!this.noteBelief) {
+      const matcher = new NoteMatcher(L.written, { ...MATCH_SETTINGS, ...N.match });
+      this.noteBelief = new NoteBelief(this.searcher, L, matcher, { ...NOTE_BELIEF, ...N.belief });
+      this.noteBelief.setPage(this.page);
+      this.noteClock = this.clock || 0;
+    }
+    const sp = this.speechSpans;
+    const kept = sp && sp.length ? notes.filter((n) => !sp.some(([a, b]) => n.t >= a - 0.1 && n.t <= b + 0.1)) : notes;
+    const played = (this.clock || 0) - this.noteClock;
+    this.noteClock = this.clock || 0;
+    if (!this.noteBelief.hear(kept, upTo, played)) return;
+    this.noteStep(upTo);
+  }
+
+  // Act on the note belief (see notes in FOLLOW_SETTINGS)
+  noteStep(upTo) {
+    const B = this.noteBelief, N = this.cfg.notes, F = this.frames, se = this.searcher;
+    const lag = this.lastTime !== undefined ? Math.max(0, Math.round((this.lastTime - upTo) * FRAME_RATE)) : Math.round(N.lag * FRAME_RATE);
+    const est = B.best(), frame = B.estimateFrame(lag), cEst = B.cost[est.coarse];
+    this.noteEst = { frame, mass: est.mass, cost: cEst };
+    if (cEst > N.fitCost) { this.nVote = null; return; } // the notes fit nowhere well (noodling, or misheard)
+    // (at the end of the music, what follows is a held chord or a restart: only a pause first says restart)
+    if (this.status !== "waiting" && this.lesson.endOf[this.position] - this.position < 1.5 * FRAME_RATE && !B.restarted && Math.abs(frame - this.position) > F.jump) { this.nVote = null; return; }
+    if (this.status === "searching") {
+      if (est.mass >= N.startMass && (this.anchorOk(frame) || est.mass >= N.anchorMass)) this.moveTo(frame);
+      return;
+    }
+    if (this.status !== "following") return;
+    // (the same bar in another section, e.g. one learned from the pianist's playing, is not somewhere else)
+    const pl = this.lesson.played, sameBar = pl && pl[frame] >= 0 && pl[this.position] >= 0 && Math.abs(pl[frame] - pl[this.position]) <= 1;
+    // (nor is a written copy of the bar the follower is in, a repeat or the same notes elsewhere: notes can't tell copies
+    // apart, the tracker and the page rules do)
+    const Ls = this.lesson, ms = Ls.measure, canon = (m) => (Ls.sameAs && Ls.sameAs[m] >= 0 ? Ls.sameAs[m] : m);
+    const copy = ms && ms[frame] >= 0 && ms[this.position] >= 0 && (Math.abs(ms[frame] - ms[this.position]) <= 1 || canon(ms[frame]) === canon(ms[this.position]));
+    const far = !sameBar && !copy && (Math.abs(frame - this.position) > F.jump || this.lesson.startOf[frame] !== this.lesson.startOf[this.position]);
+    if (!far) { this.nVote = null; return; }
+    const here = B.massNear(se.coarseIndex(Math.max(this.lesson.startOf[this.position], this.position - lag)));
+    let need = N.decideMass;
+    if (!this.anchorOk(frame)) need = Math.max(need, N.anchorMass); // the page the pianist turned to holds
+    if (this.inRunThrough) need = Math.max(need, N.runMass);
+    // (... nor to another page while a place on the page showing fits about as well: copies)
+    const gap = Math.abs(this.pageAt[frame] - this.page);
+    const otherPage = gap > 0 && !(this.flip && this.pageAt[frame] === this.flip.page);
+    let copyOnPage = false;
+    if (otherPage) {
+      for (let c = 0; c < B.cost.length; c++) if (this.pageAt[se.endFrame[c]] === this.page && B.cost[c] <= cEst + N.alike) { copyOnPage = true; break; }
+    }
+    let soundOk = true;
+    if (N.chromaFit > 0 && this.enoughToLookUp()) {
+      const { row } = this.searchRecent();
+      if (row) soundOk = se.costNear(row, frame, F.jump) <= N.chromaFit * se.costNear(row, this.position, F.jump);
+    }
+    if (est.mass >= need && here * N.over < est.mass && !copyOnPage && soundOk) {
+      const v = this.nVote, agrees = v && Math.abs(frame - v.frame) <= 2 * F.jump + (this.clock - v.clock) * 3;
+      this.nVote = { frame, clock: this.clock, count: agrees ? v.count + 1 : 1 };
+      if (this.nVote.count >= N.votes) { this.nVote = null; this.moveTo(frame); this.noteMoved = this.clock; }
+      return;
+    }
+    this.nVote = null;
+  }
+
+  // How often notes are wanted (the listening pace, see engine/notepace.js): "burst" for a few seconds after a restart
+  // (a pause, a jump, a page flip) and while searching or unsure, "normal" while following steadily
+  needsNotes() {
+    const now = this.clock || 0, burst = Math.round((this.cfg.notes?.burstFor ?? 4) * FRAME_RATE);
+    if (this.status !== "following" || this.unsure || !this.trackingWell()) return "burst";
+    if (this.lastRestart !== undefined && now - this.lastRestart < burst) return "burst";
+    if (this.noteFlip !== undefined && now - this.noteFlip < burst) return "burst";
+    return "normal";
+  }
+
   // Start tracking from lesson frame j (after a lookup), and show the page that goes with it
   moveTo(j) {
+    this.lastRestart = this.clock || 0;
     this.steady = 0;
     this.moves = (this.moves || 0) + 1; // lets the measure highlight follow a jump at once
     this.D.fill(Infinity);
@@ -979,6 +1107,8 @@ export class Follower {
   pianistTurned(page) {
     this.page = page;
     if (this.belief) { this.belief.setPage(page); this.belief.restart(true); }
+    if (this.noteBelief) { this.noteBelief.setPage(page); this.noteBelief.restart(); }
+    this.noteFlip = this.clock || 0; // listen for notes faster until following steadily again (see needsNotes)
     this.steady = 0;
     // the pianist has shown us where they are: stay on that page (or next to it) unless the music clearly says otherwise
     this.anchor = { page, until: this.clock + this.frames.anchor };

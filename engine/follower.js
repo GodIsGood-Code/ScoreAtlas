@@ -76,7 +76,9 @@ export const FOLLOW_SETTINGS = {
     alike: 0.05, // a place on the page showing whose notes fit within this of the best is taken instead (copies)
     lag: 1, // seconds the notes arrive late, when the frames carry no time
     burstFor: 4, // seconds of faster listening after a restart, a jump or a page flip (see needsNotes)
-    belief: {}, // settings over NOTE_BELIEF
+    // (tau 0.0125: the notes count 4x more than NOTE_BELIEF's, which was tuned with a look every 0.25 s; the app looks
+    // about once a second. Memos at the real pace, Basic Pitch 69.2 → 71.0%, Transkun 74.0%; 0.00625 71.5 / —, 0.025 69.9 / 74.1)
+    belief: { tau: 0.0125 }, // settings over NOTE_BELIEF
     match: {}, // settings over MATCH_SETTINGS
   },
   score: { goodRatio: 0.6, strongRatio: 0.42, turnRatio: 0.65, lostRatio: 0.72, jumpMargin: 0.06, alikeMargin: 0.03, trackRatio: 0.55, tail: false, weakRatio: 0.76 },
