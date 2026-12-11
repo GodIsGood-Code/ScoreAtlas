@@ -1139,6 +1139,6 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   Store until we finish option 1"): the owner builds 1.2 in Xcode and reports whether Transkun runs and the Settings
   numbers (how often, one listen's time) and how following felt; then Claude fixes what the build turns up and sets
   the listening pace from the iPad's numbers, and option 1 is done (the note-first decider was measured: a tie, not
-  shipped; see 1.2). The auto-continue scheduled task ("ScoreAtlas auto-continue (1.2 and option 1)") was paused once
-  everything that doesn't need the owner's iPad was done.
+  shipped; see 1.2). The auto-continue scheduled task ("ScoreAtlas auto-continue (1.2 and option 1)") stays on (owner's
+  wish); until the iPad report arrives there is nothing for it to do.
 - The repository is public: never commit the owner's sheet music or recordings.
