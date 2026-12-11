@@ -5,7 +5,7 @@
 
 import { FeatureExtractor, FRAME_RATE } from "./features.js";
 import { makeLesson } from "./follower.js";
-import { playOrder, timeline, sameBars } from "./score.js";
+import { playOrder, timeline, sameBars, fitMeters } from "./score.js";
 import { synthesize, SYNTH_SETTINGS } from "./synth.js";
 import { writtenNotes } from "./notes.js";
 
@@ -31,6 +31,8 @@ export function barTrust(score, { doubtful = 0.5, slack = 0.15 } = {}) {
 }
 
 export function scoreSection(score, settings = SCORE_SETTINGS) {
+  // bars the reader made too long squeezed back to the meter (score.js fitMeters; fitMeter: false leaves them)
+  if (settings.fitMeter !== false) score = fitMeters(score).score;
   const order = playOrder(score);
   if (!order.length) throw new Error("The sheet music has no measures.");
   let { starts, notes, tempoAt } = timeline(score, order);

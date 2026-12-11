@@ -19,7 +19,7 @@ import { synthesize } from "./engine/synth.js";
 import { renderJournal } from "./journal.js";
 import { makeBackup, restoreBackup, shareFile, wavFile, markedPdf } from "./share.js";
 import { expectedNotes, checkNotes, noteName } from "./engine/notecheck.js";
-import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers, sameBars } from "./engine/score.js";
+import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers, sameBars, fitMeters } from "./engine/score.js";
 import { scoreSection, SCORE_SETTINGS } from "./engine/scorelesson.js";
 import { findMeasures, findMeasuresByCount, systemCounts, systemsOnPage, staffInkInBoxes } from "./engine/layout.js";
 import { solveBarNumbers, barMap, printedToReading, readingToPrinted, repairBars } from "./engine/barnumbers.js";
@@ -179,7 +179,7 @@ async function openPdf(data, name) {
     updateLessonInfo();
     updateButtons();
     applyRead(key); // sheet music the reader brought back while this piece was closed
-    relayout(key).then(() => writtenNotes(key)); // bar boxes found by an older version: find them again
+    relayout(key).then(() => refitMeters(key)).then(() => writtenNotes(key)); // bar boxes found by an older version: find them again
     loadLesson(`${key}|bookmarks`).then((b) => { if (state.key === key) { bookmarks = (b && b.list) || []; pager?.update(); } }, () => {});
   }
   return true;
@@ -528,7 +528,7 @@ function scoreOf(sec) {
   const o = sec.options || {};
   if (o.pageStarts && o.pageStarts.length) score = withPageStarts(score, o.pageStarts, o.firstPage || 1);
   else score = shiftPages(score, o.firstPage || 1);
-  return score;
+  return fitMeters(score).score; // bars read too long squeezed back to the meter, as the follower hears them
 }
 function handLesson(hand) {
   const sec = scoreSectionOf();
@@ -714,6 +714,8 @@ window.pageTurner = {
   get hearing() { return hear ? { played: hearPlayed(), speed: hear.speed } : null; },
   get loop() { return loop ? { ...loop } : null; },
   get zoom() { return { ...zoom }; },
+  // the sheet music's bar lengths as followed (bars read too long fitted to the meter, 1.2.1), for tests
+  get meters() { const sec = scoreSectionOf(); return sec ? { fitted: !!sec.meters, taughtAt: sec.taughtAt || 0, quarters: (sec.barInfo || []).map((b) => b.quarters) } : null; },
   get scoreVoiceTag() { const sec = scoreSectionOf(); return sec ? sec.voiceTag || 0 : null; },
   get followBar() { return follower && follower.status === "following" && follower.lesson.played[follower.position] >= 0 ? follower.lesson.measure[follower.position] : null; },
   get lastPlace() { return lastPlace ? { ...lastPlace } : null; },
@@ -996,7 +998,7 @@ const scoreSectionOf = () => sectionsOf(state.lesson).find((s) => s.fromScore) |
 // bar numbers and lengths of the sheet music's measures (kept with the sheet music since Test 9; read again before)
 function barInfoOf(sec) {
   if (!sec.barInfo && sec.scoreFile) {
-    try { sec.barInfo = readScore(sec.scoreFile).measures.map((m) => ({ number: m.number, quarters: m.quarters, tempo: m.tempo })); } catch {}
+    try { sec.barInfo = fitMeters(readScore(sec.scoreFile)).score.measures.map((m) => ({ number: m.number, quarters: m.quarters, tempo: m.tempo })); } catch {}
   }
   return sec.barInfo || Array.from({ length: sec.measures || 0 }, (_, i) => ({ number: String(i + 1), quarters: 4 }));
 }
@@ -1900,6 +1902,8 @@ async function addScore(bytes, name, options = {}) {
     }
     // notes the pianist's playing proved misread (engine/autocorrect.js), corrected
     if (options.fixes && options.fixes.length) score = applyCorrections(score, options.fixes);
+    // bars the reader made too long (a missed triplet mark, an extra voice) squeezed back to the meter (1.2.1)
+    score = fitMeters(score).score;
     const firstPage = Math.max(1, Math.min(state.count, Math.round(options.firstPage || 1)));
     // with bar numbers typed or read from the pianist's pages: the numbers printed at the start of each line, when
     // the app has read them, say how many bars each line holds and which bar each box is
@@ -1996,6 +2000,7 @@ async function addScore(bytes, name, options = {}) {
       barAnchors: anchors,
       readByApp: !!(options.readByApp || (options.readByApp === undefined && sec0ReadByApp(bytes))),
       layoutVersion: LAYOUT_VERSION,
+      meters: 1, // bar lengths fitted to the meter (1.2.1)
       partList: full.parts.map((p) => ({ name: p.name, staves: p.staves, notes: p.notes })),
       // bar numbers as printed on the pianist's pages (they differ from another edition's)
       barInfo: score.measures.map((m, i) => ({ number: anchors ? String(barNo[i]) : m.number, quarters: m.quarters, tempo: m.tempo })),
@@ -3457,7 +3462,7 @@ function scoreAsFollowed(sec) {
     if (counts[1] && ms.length && ms[0].quarters < 0.75 * usual) counts[1]++;
     score = repairBars(score, counts).score;
   }
-  return o.fixes && o.fixes.length ? applyCorrections(score, o.fixes) : score;
+  return fitMeters(o.fixes && o.fixes.length ? applyCorrections(score, o.fixes) : score).score;
 }
 
 // Correcting the reading from the pianist's playing (engine/autocorrect.js): each note check adds evidence; a note is
@@ -3849,6 +3854,17 @@ async function relayout(key) {
     if (mode !== "idle" || state.key !== key) return;
     await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION, readByApp: sec.readByApp });
     if (state.key === key) toast(recal && (sec.layoutVersion || 1) >= LAYOUT_VERSION ? "Back to the standard piano sound for this piece" : "Improved where the bars are on the pages", 2600);
+  } catch { /* stays as it was */ }
+}
+
+// Sheet music added before 1.2.1 kept the bars the reader made too long: made again with them fitted to the meter
+// (when that changes any bar), keeping what was learned from the pianist's playing
+async function refitMeters(key) {
+  const sec = scoreSectionOf();
+  if (!sec || !sec.scoreFile || sec.meters || mode !== "idle" || state.key !== key) return;
+  try {
+    if (!fitMeters(keepParts(readScore(sec.scoreFile), sec.options && sec.options.parts)).fitted) { sec.meters = 1; return; }
+    await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: true, readByApp: sec.readByApp });
   } catch { /* stays as it was */ }
 }
 

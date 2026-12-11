@@ -45,7 +45,7 @@ export function readScore(input) {
 
   const count = Math.max(...parts.map((p) => children(p, "measure").length));
   const measures = Array.from({ length: count }, () => ({
-    number: "", page: 1, system: 1, width: 0, quarters: 0, notes: [], tempo: 0,
+    number: "", page: 1, system: 1, width: 0, quarters: 0, notes: [], tempo: 0, time: 0,
     forward: false, backward: false, times: 2, ending: null, segno: false, coda: false,
     dacapo: false, dalsegno: false, tocoda: false, fine: false, alFine: false, finalBar: false, doubleBar: false,
   }));
@@ -75,6 +75,13 @@ export function readScore(input) {
             if (d > 0) divisions = d;
             const s = parseInt(textOf(el, "staves"), 10);
             if (s > 0) staves = s;
+            // a time signature: quarter notes a bar (beats like "3+2" added up)
+            const tm = child(el, "time");
+            if (tm && !m.time) {
+              const beats = (textOf(tm, "beats") || "").split("+").reduce((a, b) => a + (parseFloat(b) || 0), 0);
+              const type = parseFloat(textOf(tm, "beat-type"));
+              if (beats > 0 && type > 0) m.time = (4 * beats) / type;
+            }
             break;
           }
           case "backup":
@@ -270,6 +277,48 @@ export function timeline(score, order, defaultTempo = 90) {
 }
 
 // Only the notes of the parts the pianist plays (part indices; null or empty keeps every part)
+// Bars read too long, squeezed back to the meter of their stretch of music (stretches cut at double bars and time
+// signatures). A reader that misreads rhythm (a missed triplet mark, an extra voice) mostly makes a bar too long. The
+// meter of a stretch is the time signature in force (the one printed at its start, else the previous stretch's meter)
+// while at least rare of its bars have that length; otherwise the reader probably missed a time signature, and the
+// meter is the shortest length held by at least half as many bars as the most common one. On the owner's Henle
+// Schumann reading that gives 4, 6, 4, 2 as printed, also where the reader missed the change back to 4/4 (bar 185:
+// the following 268 bars were read as "6/4"). Bars over most times the meter (a cadenza written as one bar) are left
+// as they are. Following on the owner's memos: by sound 64.6 -> 67.0, with Basic Pitch's notes 70.1 -> 72.2 (all
+// four memos better), with Transkun's 74.3 -> 73.8. Returns the score (the same object when nothing changes), how
+// many bars were squeezed and the meter of each bar.
+export function fitMeters(score, { rare = 0.15, most = 2.5 } = {}) {
+  const ms = score.measures, meter = new Array(ms.length).fill(0);
+  const cuts = [0];
+  for (let i = 1; i < ms.length; i++) if (ms[i - 1].doubleBar || ms[i].time) cuts.push(i);
+  cuts.push(ms.length);
+  let prev = 0;
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const a = cuts[c], b = cuts[c + 1], count = new Map();
+    for (let i = a; i < b; i++) {
+      const q = Math.round(ms[i].quarters * 4) / 4;
+      if (q > 0) count.set(q, (count.get(q) || 0) + 1);
+    }
+    const sig = ms[a].time || prev;
+    let m = sig;
+    if (!sig || (count.get(sig) || 0) < rare * (b - a)) {
+      const top = Math.max(0, ...count.values());
+      m = top >= 2 ? [...count.keys()].sort((x, y) => x - y).find((q) => count.get(q) >= top / 2) : sig;
+    }
+    meter.fill(m, a, b);
+    if (m) prev = m;
+  }
+  let fitted = 0;
+  const measures = ms.map((m, i) => {
+    const t = meter[i];
+    if (!t || !(m.quarters > t + 0.01) || m.quarters > most * t) return m;
+    fitted++;
+    const k = t / m.quarters;
+    return { ...m, quarters: t, notes: m.notes.map((n) => ({ ...n, start: n.start * k, length: n.length * k })) };
+  });
+  return { score: fitted ? { ...score, measures } : score, fitted, meter };
+}
+
 export function keepParts(score, parts) {
   if (!parts || !parts.length) return score;
   const keep = new Set(parts);

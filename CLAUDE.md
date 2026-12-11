@@ -19,10 +19,52 @@ Team into it, and their local copy then conflicts with our changes when they pul
 0.1.1 · Test 3 (Teach and Follow) 0.2 · Test 4 (practice mode) 0.2.1 · Test 5 (sections) 0.2.2 · Test 6 (fixes)
 0.2.2.1 · Test 7 (sheet music) 0.3 · Test 8 0.3.1 · Test 9 0.3.2 and its fixes 0.3.2.1 · Test 10 0.3.3 · Test 11
 (library, Pencil, display, offline) 0.4 · Test 12 (design pass) 0.4.0.1 · Test 13 0.4.1 · Test 14 0.4.2 · Test 15
-(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · 1.1.1 (page scroll bar; iPad 1.1.1 build 20) · 1.1.2 (takes overrule the tracker; iPad 1.1.2 build 21) · **1.2** (following by notes: Basic Pitch in Safari, Transkun on the iPad's Neural Engine; iPad 1.2 build 22; current, not uploaded: the owner uploads once option 1 is done; 1.1–1.1.2 were never uploaded). The "Test N" entries below are those releases.
+(wrong-note detection) 0.5 · Test 16 0.5.1 · Test 17 0.5.2 · 0.5.3 · 0.5.4 · 0.5.4.1 · 0.5.4.2 · 0.6 (reading music on the server) · 0.6.0.1 (new logo and website) · 0.6.0.2 (one reading per piece) · 0.6.0.3 (start flicker, bar boxes, loops, Count on Me) · 0.6.1 (cleaner copies, failure reasons, UI pass) · 0.6.1.1 (coherence pass, long names; was called 1.0) · 0.6.2 (printed bar numbers, curved scans, rest turns, cleaner pages on the server; was 1.0.1) · 0.7 (Learn from my playing, speech filter, I'm here, pencil removal; was 1.1) · 0.8 (calibration, sound translation, run-throughs, misread notes corrected, pedal option; was 1.2) · 0.8.0.1 (translation and pedal off, calibration hidden; was 1.2.0.1) · 0.8.0.2 (calibration removed, coherence check; iPad build 16; was 1.0) · 0.8.0.3 (the owner's whole-session test: rest turns on two-piano scores, stuck following, boxes on a page read with too many lines; iPad build 17; was 1.0.0.1) · 1.0 (App Store launch: several guesses kept alive while following; iPad 1.0 build 18) · 1.1 (Learn from my playing by hindsight: the pianist's takes as a second opinion; iPad 1.1 build 19) · 1.1.1 (page scroll bar; iPad 1.1.1 build 20) · 1.1.2 (takes overrule the tracker; iPad 1.1.2 build 21) · 1.2 (following by notes: Basic Pitch in Safari, Transkun on the iPad's Neural Engine; iPad 1.2 build 22) · **1.2.1** (bar lengths fitted to the meter, Transkun through Accelerate; iPad 1.2.1 build 23; current, not uploaded: the owner uploads when they say; 1.1–1.2 were never uploaded). The "Test N" entries below are those releases.
 
 ## Status
 
+- **1.2.1 (bar lengths fitted to the meter, iPad 1.2.1 build 23, 2026-12-11; not uploaded):** the owner asked to
+  improve following "any way possible" (Legato if it reads better, Audiveris as much as possible, anything else).
+  **Shipped: `fitMeters`** (score.js; called in `scoreSection`, and by app.js's `scoreOf`, `scoreAsFollowed`,
+  `addScore` (before barInfo), `barInfoOf`): a reader that misreads rhythm (missed triplet marks, extra voices) makes
+  bars too long, rarely too short (Henle Solo part: only 269 of 545 bars as long as their meter). Stretches cut at
+  double bars and time signatures (`m.time`, quarters per bar, now read by readScore; "3+2" added up); a stretch's
+  meter is the signature in force (printed at its start, else the previous stretch's meter) while ≥ 15% (`rare`) of
+  its bars have that length, else the shortest length held by ≥ half as many bars as the most common one; bars longer
+  than the meter and ≤ 2.5× (`most`: a cadenza written as one bar stays) are squeezed to it, notes in proportion.
+  Henle: 4, 6, 4, 2 as printed, also bar 185 where Audiveris missed "Allegro, Tempo I" back to C (bars 185–452 read as
+  6/4: 313–452 holds 37 bars of 6 and 31 of 4): 335 bars squeezed. Memos (`deep/shipn.mjs`, PACE as shipped): sound
+  64.6 → **67.0** (61.9/73.3/61.8/70.8, all four better), Basic Pitch 70.1 → **72.2** (63.8/80.6/67.4/77.0, all
+  four), Transkun 74.3 → 73.8 (65.8/80.4/71.1/78.1, a tie). The file's own meters only (no missed change): 64.8 sound
+  (a tie): the missed change is what mattered; stretching short bars too (FITALL): 65.2 / 73.2, worse. A first rule
+  (shortest length held by ≥ 10% of a stretch, ignoring the signature) squeezed Count on Me's 4/4 to 3/4 (its reading
+  has many 3-quarter bars): the signature now holds while common. Count on Me 11 bars and Encourage One Another 8
+  squeezed (all > 4 to 4), the test pieces, Warm-ups and scan-test none (synthetic suites identical by construction:
+  nothing to fit). Pieces added before: `refitMeters` (on open, after relayout) adds the sheet music again
+  (keepLearned) when fitMeters would change a bar; sections carry `meters: 1`. `tests/meters.cjs`, score-unit (6
+  checks). **Transkun speed** (9b4fa79, after the owner's first build said Transkun was too slow): a build from Xcode's
+  Run button isn't optimized and the engine's plain Swift loops (about 130 million steps a look) ran many times
+  slower: heavy loops through vDSP/BLAS and pointer copies; the plugin reports each step's time (sound, network,
+  notes) and the build type, in the Xcode console and in Settings' too-slow message; waiting for the owner's next
+  photo. **Measured, not shipped:** **pencil remover keeps ledger lines** (clean.mjs `ledgers`, `--ledgers`, off by
+  default; a42089a): flat components (≤ 10 px high, 12–100 px wide, ≥ 3× wider than high at 300 dpi) aren't erased;
+  the reading's notes fit the memos better (readq 81.2 → 82.5%, one look by notes 73.9 → 75.0) but following didn't
+  (sound 62.6 vs 64.6, Basic Pitch 70.3 vs 70.1, Transkun 73.1 vs 74.3; also with answer keys mixed from both
+  readings). **Audiveris 5.11.0** (built in the scratchpad `aud511/`): 547 bars, 26/31 pages exact (11 bars off vs 13),
+  notes fit worse (readq 78.1 vs 81.2%), time signatures misplaced (155, 447, 454, 455): staying on 5.9.0. A missed
+  8va isn't a cause (1 of 303 staff-bars fits an octave off). **Legato 2** (the owner gave Hugging Face access; weights
+  1.9 GB, gated, Llama 3.2 license: shipping needs "Built with Llama" on the open-source page): on whole four-staff
+  systems it degenerates, so the solo's two staves are cropped (`legtools/crops.mjs`: top at the first blank band above
+  the staff, so high ledger notes stay), greedy, repetition penalty 1.1, 25–45 s a line on 4 cores (128 lines: about
+  1.2 h here; the 2-vCPU server would need hours a piece); ABC → MusicXML by Legato's abc2xml with octave shifts
+  applied (`legtools/toxml.py`), merged into Audiveris's bars system by system when the counts match
+  (`legtools/merge.mjs`: replace, union, one hand, meter choice). First pages: Audiveris F 85 vs Legato 82–84 on
+  takes-labeled bars (few bars; that measure leans toward Audiveris). Running over all 31 pages (`leg/out/all3.jsonl`).
+  Tools for measuring readings without following: `legtools/readq.mjs` (share of 2 s moments whose Transkun notes
+  match the best 1–3 bars ≥ 0.65; differences under 0.01 are noise: "poor" read 82.6 but followed worse),
+  `legtools/onelook.mjs` (one look by notes per judged moment, ±2 bars, 15 s a run), `legtools/key.mjs`/`keymix.mjs`
+  (answer keys from another reading, or the better of two per moment). shipn: `MXL=`, `MERGE=`, `KEY=`, `METERS=`,
+  `FITALL`. Notes `deep/NOTES5.md`.
 - **1.2 (following by notes, Transkun on the iPad, iPad 1.2 build 22, 2026-12-11; not uploaded):** spec/plan
   `docs/superpowers/{specs,plans}/2026-12-11-note-following*` and `…-transkun-on-ipad*`. **Following by notes**
   (Settings → Listen for notes, beta, off by default): score sections carry their written notes (`L.written`);
@@ -973,7 +1015,8 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     `covers`: its opening and ending found in the new one at cost ≤ 0.08, in order, about the right length),
     `flatten` (sections end to end; tracking and search never cross a section boundary).
   - `search.js`: subsequence DTW over a coarse copy of the lesson (groups of 4 frames).
-  - `xml.js`: small XML parser. `score.js`: reads MusicXML/.mxl (notes carry `part`; `parts` lists names and staves;
+  - `xml.js`: small XML parser. `score.js`: reads MusicXML/.mxl (measures carry `time`, the quarters a bar of a time
+    signature printed there; `fitMeters` squeezes bars read too long back to the meter (1.2.1); notes carry `part`; `parts` lists names and staves;
     `keepParts`, `withPageStarts` for typed page-start bar numbers, `parsePageStarts`, `barNumbers`) (fflate unzips) into measures (notes in quarters,
     page and system from `<print new-page/new-system>`, repeats, endings, segno/coda, D.C./D.S./Fine from `<sound>` or
     words, including OCR-garbled "al Fine") and `playOrder` (unfolding). Audiveris exports no measure
@@ -1101,7 +1144,10 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
     with and without page flips. Never commit the owner's files. On the owner's Encourage One Another (Test 8 run):
     position error median 0.00 s, highlight 86% right and 99% within a bar, 0 stray changes, practice with flips
     found in about 1 s (bars 1–9 in 4.9 s, an identical copy of bars 25–33).
-  - `node tests/score-unit.js`: reading MusicXML and play order (repeats, endings, D.C., D.S. al Coda, ties, voices).
+  - `node tests/score-unit.js`: reading MusicXML and play order (repeats, endings, D.C., D.S. al Coda, ties, voices),
+    time signatures and bars fitted to the meter.
+  - `NODE_PATH="$(npm root -g)" node tests/meters.cjs`: a reading with a bar too long is followed with it fitted; a
+    piece added before 1.2.1 is made again once when opened.
   - `python3 tools/make_test_scores.py tests/output/scores`: the A A B A piece written with repeats (3 pages) and with
     D.C. al Fine (2 pages) as MusicXML and PDF, and a performance of the sample score. Then run Audiveris on the PDFs
     into `tests/output/scores/omr/` and `node tests/score-eval.js` (follow the A A B A performances from the scores and
@@ -1135,36 +1181,18 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - When the owner says **"stop."** they are running low on credits for the week: get to a checkpoint where a break makes
   sense (commit and push what works, note where things stand), then send a full report of where we are and an updated
   to-do list, and pause the auto-continue scheduled task. Pick it up again when they say so.
-- **Next (owner, 2026-12-11 evening):** the owner's Settings photo said "about 2 times a second (one listen took
-  0.19 s)" with no "with Transkun": Basic Pitch listened (Safari, or the app without the plugin, or Transkun failed to
-  start). Settings now always names the recognizer and, in the iPad app, why Transkun isn't the one (missing from the
-  build, or its start error); the owner sends the next photo (and, if it says Transkun didn't start, the Xcode console).
-  Owner: following has a hard time, jumps to random places or to identical places on another page although a copy was
-  on the page being played; they picked ideas 1–4: **1** the app learns the notes from their playing (heard notes
-  aligned with the score by hindsight after each session, consistently misread written notes corrected), **2** a
-  better reading (build on Audiveris and fix it, or another reader; long research is fine), **3** notes for the exact
-  spot (fine tracking, highlight, turn timing), **4** hearing notes sooner; idea 6 (recordings of more pieces) after
-  their weekend. Measured on the memos (scratchpad `deep/copydiag.mjs`, `deep/NOTES4.md`): written note-for-note
-  copies cause almost none of the wrong moments (1 of 304 with Transkun's notes, 4 of 350 with Basic Pitch's); the
-  follower had just left the page holding the right bar in 10–13% of them (about half look-alikes by pitch);
-  preferring a place on the page showing in the note search, or a surer belief (0.7/0.8) to leave for a far page:
-  ties (Basic Pitch 70.1 → 70.4/70.6, Transkun 74.3 → 74.1), not shipped. What remains is look-alike passages the
-  reading got slightly wrong: ideas 1 and 2. Legato (arXiv 2506.19065, github.com/guang-yng/legato): 836M frozen
-  vision encoder + 101M decoder, ABC out, no bar positions, synthetic training; IMSLP piano scans TEDn 29.7: a
-  candidate second opinion on the notes inside Audiveris's bars, not a replacement. **Idea 1 tried** (scratchpad `deep/learnnotes.mjs`):
-  bars labeled by the 1.1 takes (with frame times), Transkun's notes compared per bar over every pass: written pitches
-  never heard taken out, pitches heard in ≥ 80% of passes added; followed on another memo with Transkun (base 67.1 /
-  80.9 / 69.8 / 79.2): 64.7–81.2, ties or worse (taking notes out: old 63.0); the fixes reach 5–37% of the other memo's
-  moments. Not shipped: the takes cover bars already followed well, and Transkun misses real notes. **Idea 2 measured**
-  (`deep/readerr.mjs`): in bars the takes cover, 80% of written pitches are heard; the wrong ones are spread out (a
-  semitone off 14.5%, over all pitch classes, so no key-signature misread; octave 17%); pages 5, 13, 14, 30 worst; only
-  144 of 545 bars have 4 quarters (rhythms misread): bars fitted back to the file's meter (shipn `FITMETER`) Transkun
-  73.5 / Basic Pitch 70.4 / sound 64.8 (ties); Audiveris's implicit-tuplets switch made bar lengths worse. Legato 2
-  (HF `guang-yang/legato-2`, code MIT, weights under Meta's Llama 3.2 license) is gated: needs the owner's Hugging Face
-  account that accepts the license (and "Built with Llama" credit if used): the owner's decision. **Idea 4 measured**:
-  notes 0.1 / 0.3 / 0.6 / 1.0 s late: 73.1 / 74.0 / 74.3 / 73.6 (flat: how soon notes come doesn't limit following).
-  **Idea 3** can't be measured on the memos (truth per 2 s window) and the wrong place, not the spot within the bar, is
-  the limit; it waits for run-through recordings with exact truth (idea 6). The auto-continue scheduled task
-  ("ScoreAtlas auto-continue (ideas 1-4, better reading)") is off (done until the owner answers). No App Store upload
-  until the owner says.
+- **Next (owner, 2026-12-11 night):** the owner gave Hugging Face access (a read token saved as the environment's network
+  secret for huggingface.co; never in chat or the repository) and asked to go "full steam ahead" on following and
+  score reading: Legato if it reads better, Audiveris improved as much as possible, anything else; reports and a
+  to-do list at the end. Order: (1) Legato over all 31 Henle pages, merged into Audiveris's bars (replace, union, by
+  meter), measured with readq, one look and following on the four memos (sound, Basic Pitch, Transkun); ship (server
+  pipeline, Llama credit) only if it clearly helps; check whether its time signatures (e.g. "M:C") catch ones
+  Audiveris missed; (2) more Audiveris repairs (meters done in 1.2.1; split/joined bars against printed counts already
+  in the app; misread rests and voices); (3) other ideas (several readers voting, homr, the pianist's playing); (4)
+  Transkun on the iPad: the owner's next Settings photo or the Xcode console's "ScoreAtlas Transkun:" line; (5) idea
+  3/6 after the owner's weekend recordings. Earlier (2026-12-11): ideas 1 (notes learned from playing), 2 (reading
+  errors, meter fit with the file's meters), 4 (notes sooner: flat) measured, not shipped; written note-for-note
+  copies cause almost none of the wrong moments; what remains is look-alike passages the reading got slightly wrong
+  (scratchpad `deep/NOTES4.md`). The auto-continue scheduled task ("ScoreAtlas auto-continue (better score reading)",
+  hourly) carries this list; turn it off when done. No App Store upload until the owner says.
 - The repository is public: never commit the owner's sheet music or recordings.

@@ -1,5 +1,5 @@
 // Unit checks of reading MusicXML and the order measures are played in.  node tests/score-unit.js
-import { readScore, playOrder, keepParts, withPageStarts, parsePageStarts, suggestParts, shiftPages } from "../engine/score.js";
+import { readScore, playOrder, keepParts, withPageStarts, parsePageStarts, suggestParts, shiftPages, fitMeters } from "../engine/score.js";
 
 // A one-staff score; each measure: { notes: "C4 D4" (quarters), marks: MusicXML to put first, end: MusicXML to put last }
 function xml(measures, { divisions = 1 } = {}) {
@@ -81,5 +81,27 @@ check("no clear piano: keep everything", suggestParts([{ name: "Flute", staves: 
   check("music starting on page 5, bar numbers", withPageStarts(one, [3], 5).measures.map((m) => m.page), [5, 5, 6, 6]);
   check("music starting on page 5, its own pages", shiftPages(one, 5).measures.map((m) => m.page), [5, 5, 6, 6]);
   check("... and the last page", [withPageStarts(one, [3], 5).pages, shiftPages(one, 5).pages], [6, 6]);
+}
+// Bars read too long squeezed back to the meter (1.2.1)
+{
+  const ts = (b, t) => `<attributes><time><beats>${b}</beats><beat-type>${t}</beat-type></time></attributes>`;
+  const dbl = `<barline location="right"><bar-style>light-light</bar-style></barline>`;
+  check("time signatures read (3+2/8 adds up)", readScore(xml([{}, { marks: ts("3+2", 8), notes: "C4" }, {}])).measures.map((m) => m.time), [4, 2.5, 0]);
+  const long = "C4 D4 E4 F4 G4 A4"; // six quarters where four fit (a missed triplet mark)
+  // 4/4, a few bars read too long: squeezed to 4, notes kept in proportion
+  const a = readScore(xml([{}, { notes: long }, {}, {}, {}, {}, {}, {}, {}, {}]));
+  const fa = fitMeters(a);
+  check("4/4 with a bar too long: squeezed to 4", [fa.fitted, fa.score.measures[1].quarters, fa.score.measures[1].notes.map((n) => Math.round(n.start * 300) / 300)], [1, 4, [0, 0.6667, 1.3333, 2, 2.6667, 3.3333].map((x) => Math.round(x * 300) / 300)]);
+  check("... the others left alone, and fitting again changes nothing", [fa.score.measures[0] === a.measures[0], fitMeters(fa.score).fitted], [true, 0]);
+  // many bars read short (3 quarters) in 4/4 don't make it 3/4: the printed meter holds while its bars are common
+  const b = readScore(xml([{}, { notes: "C4 C4 C4" }, { notes: "C4 C4 C4" }, { notes: "C4 C4 C4" }, {}, { notes: long }, {}, {}]));
+  check("4/4 with short bars stays 4/4", [fitMeters(b).meter[0], fitMeters(b).fitted], [4, 1]);
+  // a missed change back to 4/4 after a double bar: the stretch read as "6/4" has hardly any 6-quarter bars
+  const c = readScore(xml([{ marks: ts(6, 4), notes: long }, { notes: long }, { notes: long, end: dbl }, {}, {}, {}, { notes: long }, {}, { notes: "C4 C4 C4 C4 C4" }, {}]));
+  const fc = fitMeters(c);
+  check("a missed 4/4 after a 6/4 passage: 6 then 4", [fc.meter, fc.fitted], [[6, 6, 6, 4, 4, 4, 4, 4, 4, 4], 2]);
+  // a cadenza written as one long bar is left as it is
+  const d = readScore(xml([{}, {}, { notes: "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5" }, {}]));
+  check("a cadenza bar (12 quarters in 4/4) left alone", fitMeters(d).fitted, 0);
 }
 process.exit(fails ? 1 : 0);
