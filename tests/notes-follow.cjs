@@ -133,6 +133,8 @@ async function statusText(page) {
   r = await follow(a.page, page2 + 3);
   const tried = await a.page.evaluate(() => window.__tk.started);
   check('Transkun fails to start: Basic Pitch listens instead', tried === 1 && r.notes.listening && r.notes.state && r.notes.state.recognizer === 'Basic Pitch', JSON.stringify({ tried, heard: r.notes.heard, state: r.notes.state }));
+  const saidF = await statusText(a.page);
+  check('Transkun fails to start: Settings says why', /with Basic Pitch .*Transkun didn't start/.test(saidF), saidF);
   errors.push(...a.errors);
   await a.ctx.close();
 
