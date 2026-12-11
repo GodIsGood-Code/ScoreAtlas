@@ -48,7 +48,7 @@ Team into it, and their local copy then conflicts with our changes when they pul
   follower's 75.3 at the same looks (74.3 at the app's pace): about +1, mixed (part 2 +4.6, old −2.5), within this
   test's noise, and letting a belief decide alone hopped between copies before. Notes vetoing sound-only jumps: +0.5
   (noise). Listening faster (with `every`): 1 a second / 4 in bursts 73.9, 2 / 4 74.7 (Basic Pitch 1 / 4 70.9): ties,
-  pace kept. Scratchpad `deep/NOTES4.md`; `deep/shipn.mjs` now merges `B_`/`M_` settings over the shipped ones (it
+  pace kept. Notes matched over 4 s instead of 2.5 s: 72.8 (worse). Scratchpad `deep/NOTES4.md`; `deep/shipn.mjs` now merges `B_`/`M_` settings over the shipped ones (it
   had dropped `every` when none were given). **Transkun on the iPad** (option 1, first half): `tools/transkun_export.py` (venv with transkun,
   coremltools 9, soundfile, soxr) converts Transkun 2.0's network (MIT) to Core ML (`transkun.mlpackage`, 29 MB, iOS 15,
   fp16 inside, fp32 outputs; fp16 onsets = fp32 on 6 memo clips) and writes the front end's tables
