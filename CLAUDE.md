@@ -58,8 +58,30 @@ Team into it, and their local copy then conflicts with our changes when they pul
   the staff, so high ledger notes stay), greedy, repetition penalty 1.1, 25–45 s a line on 4 cores (128 lines: about
   1.2 h here; the 2-vCPU server would need hours a piece); ABC → MusicXML by Legato's abc2xml with octave shifts
   applied (`legtools/toxml.py`), merged into Audiveris's bars system by system when the counts match
-  (`legtools/merge.mjs`: replace, union, one hand, meter choice). First pages: Audiveris F 85 vs Legato 82–84 on
-  takes-labeled bars (few bars; that measure leans toward Audiveris). Running over all 31 pages (`leg/out/all3.jsonl`).
+  (`legtools/merge.mjs`: replace, union, one hand, meter choice, `vote`: a note kept when 2 of 3 readings have it).
+  **All 31 pages (2026-12-12): not shipped.** 115 of 128 lines had Audiveris's bar count (487 bars replaced); page 30
+  (fast 2/4) fails (the crop's bottom, midway to Klavier II, cuts the solo's low octaves). Legato's notes match the
+  playing better with no answer key (readq 81.2 → 87.7%; back-to-back 4 s moments landing on places that follow each
+  other, `legtools/cont.mjs`, 57.5 → 63.2%, all four memos), but following doesn't gain. **Answer keys lean toward
+  the reading they were made from** (one look by notes: Audiveris's key 73.9 vs 70.2 with Legato, a mixed key 73.2 vs
+  76.7; following by sound 67.0 vs 64.4, mixed key 69.7 vs 72.3), so readings are compared with a fair key:
+  `legtools/keyagree.mjs` (moments both readings place within 2 bars: 637 of 966) and `keyinterp.mjs` (plus moments
+  between two agreed ones). With it, following by sound 81.9 → 78.8 and by Transkun's notes 89.3 → 86.6 (worse);
+  Legato's notes in Audiveris's bar lengths 78.5 / 86.9, right hand only 78.0 / 88.4; one look a tie (87.6 / 87.4).
+  Vote of three readings: ties. Cost: 5.9 GB of memory and 52 s a line on 2 threads (about 2 h a piece; the 4 GB
+  server can't run it). **Audiveris at 400 dpi**: Audiveris draws every PDF page at 300 dpi
+  (`org.audiveris.omr.image.ImageLoading.pdfResolution`), so the "400 dpi" test in 0.6.2 was really 300 dpi. With the
+  constant at 400 (staff spacing 20–22 px instead of 15–16): pages 23 (GridBuilder) and 30 (a crash) fail every time,
+  so nothing is exported (the others exported by `-sheets`, `legtools/splice.mjs`); same bars on the other pages, false
+  first/second endings at bars 206–209 and 420, 876 s vs 727 s; notes a tie without a key (readq 81.2 / 81.2,
+  continuity 57.4 / 57.5), worse with keys: stays at 300 dpi. **Audiveris switches** (`-constant
+  org.audiveris.omr.sheet.ProcessingSwitches.X=true`, scratchpad `sw/`, `sw/eval.sh`): `implicitTuplets` (triplets
+  whose "3" isn't printed) keeps 8% more solo notes (7827 vs 7249), 322 bars too long instead of 335, same bars per
+  page, readq 82.5, continuity 59.4, one look 74.5 / 88.3 (fair key), but following ties (sound 66.3 vs 67.0, fair key
+  71.3 vs 72.2; Transkun's notes 73.7 vs 73.8): off. `fingerings`: no change. Pattern: readings a little closer to the
+  playing note for note haven't moved following (ledger lines, Legato, triplets); `legtools/errtypes.mjs` (labeled bars:
+  19.7% of written pitches never heard, a third each a semitone off, an octave off, other; no key or system stands
+  out) found nothing systematic left to repair.
   Tools for measuring readings without following: `legtools/readq.mjs` (share of 2 s moments whose Transkun notes
   match the best 1–3 bars ≥ 0.65; differences under 0.01 are noise: "poor" read 82.6 but followed worse),
   `legtools/onelook.mjs` (one look by notes per judged moment, ±2 bars, 15 s a run), `legtools/key.mjs`/`keymix.mjs`
@@ -1184,13 +1206,11 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
 - **Next (owner, 2026-12-11 night):** the owner gave Hugging Face access (a read token saved as the environment's network
   secret for huggingface.co; never in chat or the repository) and asked to go "full steam ahead" on following and
   score reading: Legato if it reads better, Audiveris improved as much as possible, anything else; reports and a
-  to-do list at the end. Order: (1) Legato over all 31 Henle pages, merged into Audiveris's bars (replace, union, by
-  meter), measured with readq, one look and following on the four memos (sound, Basic Pitch, Transkun); ship (server
-  pipeline, Llama credit) only if it clearly helps; check whether its time signatures (e.g. "M:C") catch ones
-  Audiveris missed; (2) more Audiveris repairs (meters done in 1.2.1; split/joined bars against printed counts already
-  in the app; misread rests and voices); (3) other ideas (several readers voting, homr, the pianist's playing); (4)
-  Transkun on the iPad: the owner's next Settings photo or the Xcode console's "ScoreAtlas Transkun:" line; (5) idea
-  3/6 after the owner's weekend recordings. Earlier (2026-12-11): ideas 1 (notes learned from playing), 2 (reading
+  to-do list at the end. Done (2026-12-12): meters fitted (1.2.1, shipped); Legato over all 31 pages, several readers
+  voting, Audiveris at a real 400 dpi, its implicit-triplet and fingering switches, the ledger-kept reading with a fair
+  key: none helps following (see 1.2.1), nothing systematic left to repair. Waiting on the owner: (4) Transkun on the
+  iPad: the owner's next Settings photo or the Xcode console's "ScoreAtlas Transkun:" line; (5) idea 3/6 after the
+  owner's weekend recordings; the upload of 1.2.1 when they say. Earlier (2026-12-11): ideas 1 (notes learned from playing), 2 (reading
   errors, meter fit with the file's meters), 4 (notes sooner: flat) measured, not shipped; written note-for-note
   copies cause almost none of the wrong moments; what remains is look-alike passages the reading got slightly wrong
   (scratchpad `deep/NOTES4.md`). The auto-continue scheduled task ("ScoreAtlas auto-continue (better score reading)",
