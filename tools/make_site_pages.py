@@ -230,6 +230,8 @@ pages are read by the Tesseract program itself (Apache 2.0, the Ubuntu package).
 <li><a href="https://github.com/Hopding/pdf-lib">pdf-lib</a>: edits pages and builds marked-up PDFs. MIT.</li>
 <li><a href="https://github.com/tensorflow/tfjs">TensorFlow.js</a> and <a href="https://github.com/spotify/basic-pitch-ts">Basic Pitch</a>:
 hear the notes for Check my notes, on the device. Apache 2.0.</li>
+<li><a href="https://github.com/Yujia-Yan/Transkun">Transkun</a> (Yujia Yan): hears the notes for Listen for notes in the iPad app,
+on the iPad's AI chip. MIT.</li>
 <li><a href="https://github.com/101arrowz/fflate">fflate</a>: unzips sheet music files. MIT.</li>
 <li><a href="https://capacitorjs.com">Capacitor</a>: the iPad app around the web app. MIT.</li>
 <li>Typefaces: Atkinson Hyperlegible, Fraunces and IBM Plex Mono. SIL Open Font License.</li>

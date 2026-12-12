@@ -29,9 +29,13 @@ It is built on the following open-source software, with thanks.</p>
 optical music recognition program by Hervé Bitteur and contributors, licensed under the
 <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License, version 3</a>. Its complete source code is
 at <a href="https://github.com/Audiveris/audiveris/tree/5.9.0">github.com/Audiveris/audiveris (tag 5.9.0)</a>. ScoreAtlas uses it
-as a separate program, with two small differences in our build: one optional library Audiveris doesn't use for exporting
-is left out, and a one-line fix stops a crash on some tempo markings (in <code>MetronomeInter.java</code>; it made a whole PDF fail to
-read). Before Audiveris reads a PDF, ScoreAtlas's own code straightens curved pages and evens out their contrast (scans of bound
+as a separate program, built with a few changes of ours: one optional library Audiveris doesn't use for exporting
+is left out, a one-line fix stops a crash on some tempo markings (in <code>MetronomeInter.java</code>; it made a whole PDF fail to
+read), and our fixes to how it reads scans (octave lines, crashes that stopped a page, the other pages kept when one page
+fails, beams, notes on ledger lines, key signatures with closely packed flats, clefs in the middle of a line, chords that
+were left out of the export). Each fix is a patch file in
+<a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server/audiveris-patches">server/audiveris-patches</a>, saying what it
+changes and why: the source of our build is Audiveris 5.9.0 plus those files, under the same license. Before Audiveris reads a PDF, ScoreAtlas's own code straightens curved pages and evens out their contrast (scans of bound
 books often have bent staff lines); the program itself is unchanged by that. Exactly how the reader is built and run (the
 build recipe, Docker image and the small service around it) is public in
 <a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server">ScoreAtlas's server folder</a>. Its text recognition uses
@@ -43,6 +47,8 @@ pages are read by the Tesseract program itself (Apache 2.0, the Ubuntu package).
 <li><a href="https://github.com/Hopding/pdf-lib">pdf-lib</a>: edits pages and builds marked-up PDFs. MIT.</li>
 <li><a href="https://github.com/tensorflow/tfjs">TensorFlow.js</a> and <a href="https://github.com/spotify/basic-pitch-ts">Basic Pitch</a>:
 hear the notes for Check my notes, on the device. Apache 2.0.</li>
+<li><a href="https://github.com/Yujia-Yan/Transkun">Transkun</a> (Yujia Yan): hears the notes for Listen for notes in the iPad app,
+on the iPad's AI chip. MIT.</li>
 <li><a href="https://github.com/101arrowz/fflate">fflate</a>: unzips sheet music files. MIT.</li>
 <li><a href="https://capacitorjs.com">Capacitor</a>: the iPad app around the web app. MIT.</li>
 <li>Typefaces: Atkinson Hyperlegible, Fraunces and IBM Plex Mono. SIL Open Font License.</li>
