@@ -51,6 +51,7 @@ export const FOLLOW_SETTINGS = {
   searchEvery: 0.15, // seconds between lookups while lost
   checkEvery: 0.5, // seconds between lookups while tracking (to catch jumps)
   checkAfterPause: 0, // ... and while a jump is expected after a pause, until settled (0: checkEvery)
+  searchCache: false, // searches share the rows of pair costs of the frames they have in common (see search.js)
   separation: 3, // seconds: places closer than this count as the same place
   goodCost: 0.2, // a lookup result must be at least this good to be trusted (good matches are about 0.03–0.06)
   // Compared with how well a typical place in the piece fits (the "background"), real playing matches at under
@@ -429,6 +430,7 @@ export class Follower {
       if (this.status === "waiting" || this.silentRun > F.maxGap) return this.state();
     }
     this.clock = (this.clock || 0) + 1;
+    if (this.cfg.searchCache) frame.__s = this.clock; // (numbered for the search's cache, see search.js)
     if (frame.time !== undefined) this.lastTime = frame.time;
     this.recent.push(frame);
     if (this.recent.length > F.query) { this.recent.shift(); this.recentFresh = false; }
