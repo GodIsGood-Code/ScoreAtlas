@@ -234,6 +234,49 @@ export class Searcher {
   // each { frame (lesson frame where the recent playing ends), cost (average per step, lower is better) },
   // plus the cost of ending at every coarse lesson position (`row`) for costNear.
   // (opts.fromStart: the frames begin where the playing (re)started, see barStartCost)
+  // pairCost of query row i against every coarse place, a row at a time (the same arithmetic as pairCost, in one
+  // loop: searches spend most of their time here), with doubtful bars' trust applied
+  pairRow(Q) {
+    const C = this.coarse, M = C.length, cfg = this.cfg, ow = this.onsetWeight, tr = this.trust, dcost = cfg.doubtCost;
+    const Cs = C.sound, Cc = C.chroma, Co = C.onset, sil = cfg.silenceCost;
+    if (!this.onsetSum || this.onsetSum.length !== M) {
+      const ob = new Float64Array(M);
+      for (let j = 0; j < M; j++) { let s = 0; for (let q = 0; q < 12; q++) s += Co[j * 12 + q]; ob[j] = s; }
+      this.onsetSum = ob;
+    }
+    const ob = this.onsetSum;
+    if (!this.pcOut || this.pcOut.length !== M) this.pcOut = new Float64Array(M);
+    const out = this.pcOut;
+    return (i) => {
+      const sa = Q.sound[i] === 1, ia = i * 12;
+      let oa = 0;
+      for (let q = 0; q < 12; q++) oa += Q.onset[ia + q];
+      const a0 = Q.chroma[ia], a1 = Q.chroma[ia + 1], a2 = Q.chroma[ia + 2], a3 = Q.chroma[ia + 3], a4 = Q.chroma[ia + 4], a5 = Q.chroma[ia + 5];
+      const a6 = Q.chroma[ia + 6], a7 = Q.chroma[ia + 7], a8 = Q.chroma[ia + 8], a9 = Q.chroma[ia + 9], a10 = Q.chroma[ia + 10], a11 = Q.chroma[ia + 11];
+      const o0 = Q.onset[ia], o1 = Q.onset[ia + 1], o2 = Q.onset[ia + 2], o3 = Q.onset[ia + 3], o4 = Q.onset[ia + 4], o5 = Q.onset[ia + 5];
+      const o6 = Q.onset[ia + 6], o7 = Q.onset[ia + 7], o8 = Q.onset[ia + 8], o9 = Q.onset[ia + 9], o10 = Q.onset[ia + 10], o11 = Q.onset[ia + 11];
+      for (let j = 0; j < M; j++) {
+        const sb = Cs[j] === 1;
+        let c;
+        if (!sa && !sb) c = 0;
+        else if (sa !== sb) c = sil;
+        else {
+          const ib = j * 12;
+          let dc = 0, don = 0;
+          dc += a0 * Cc[ib]; dc += a1 * Cc[ib + 1]; dc += a2 * Cc[ib + 2]; dc += a3 * Cc[ib + 3]; dc += a4 * Cc[ib + 4]; dc += a5 * Cc[ib + 5];
+          dc += a6 * Cc[ib + 6]; dc += a7 * Cc[ib + 7]; dc += a8 * Cc[ib + 8]; dc += a9 * Cc[ib + 9]; dc += a10 * Cc[ib + 10]; dc += a11 * Cc[ib + 11];
+          don += o0 * Co[ib]; don += o1 * Co[ib + 1]; don += o2 * Co[ib + 2]; don += o3 * Co[ib + 3]; don += o4 * Co[ib + 4]; don += o5 * Co[ib + 5];
+          don += o6 * Co[ib + 6]; don += o7 * Co[ib + 7]; don += o8 * Co[ib + 8]; don += o9 * Co[ib + 9]; don += o10 * Co[ib + 10]; don += o11 * Co[ib + 11];
+          const obj = ob[j], w = ow[j];
+          const onsetDist = oa > 0 && obj > 0 ? 1 - don : oa > 0 || obj > 0 ? 0.6 : 0;
+          c = (1 - w) * (1 - dc) + w * onsetDist;
+        }
+        out[j] = tr && tr[j] < 1 ? tr[j] * c + (1 - tr[j]) * dcost : c;
+      }
+      return out;
+    };
+  }
+
   search(frames, opts = {}) {
     const { cfg, factor, coarse: C } = this;
     // quiet before the playing began says nothing about where it is, but would count against places that come after
@@ -246,13 +289,13 @@ export class Searcher {
     const n = Q.length, M = C.length;
     if (n === 0 || M === 0) return { candidates: [], row: null };
     let prev = this.prev, cur = this.cur;
-    const ow = this.onsetWeight;
-    const tr = this.trust, dc = cfg.doubtCost;
-    const pc = tr ? (i, j) => { const c = pairCost(Q, i, C, j, cfg, ow[j]); return tr[j] < 1 ? tr[j] * c + (1 - tr[j]) * dc : c; } : (i, j) => pairCost(Q, i, C, j, cfg, ow[j]);
-    for (let j = 0; j < M; j++) prev[j] = pc(0, j);
+    const pcRow = this.pairRow(Q);
+    let pr = pcRow(0);
+    for (let j = 0; j < M; j++) prev[j] = pr[j];
     if ((resumed || opts.fromStart) && this.barStart) for (let j = 0; j < M; j++) if (!this.barStart[j]) prev[j] += this.barStartCost;
     const first = this.first;
     for (let i = 1; i < n; i++) {
+      pr = pcRow(i);
       for (let j = 0; j < M; j++) {
         // a match may not run from one taught section into another
         const f0 = first[j];
@@ -260,7 +303,7 @@ export class Searcher {
         if (j - 1 >= f0 && prev[j - 1] < b) b = prev[j - 1];
         if (j - 2 >= f0 && prev[j - 2] + cfg.skip2Cost < b) b = prev[j - 2] + cfg.skip2Cost;
         if (j - 3 >= f0 && prev[j - 3] + cfg.skip3Cost < b) b = prev[j - 3] + cfg.skip3Cost;
-        cur[j] = b + pc(i, j);
+        cur[j] = b + pr[j];
       }
       const t = prev;
       prev = cur;
