@@ -1215,4 +1215,34 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   copies cause almost none of the wrong moments; what remains is look-alike passages the reading got slightly wrong
   (scratchpad `deep/NOTES4.md`). The auto-continue scheduled task ("ScoreAtlas auto-continue (better score reading)",
   hourly) carries this list; turn it off when done. No App Store upload until the owner says.
+- **Now (owner, 2026-12-12, until Monday 2026-12-14):** "our goal is get our score following to be as good as possible"
+  through better score reading ("Look into the Audiveris code and fix it to read better. Basically make a better version of
+  Audiveris") and deep research on following; "Keep on working continuously and never stop"; on "report": everything since
+  the last report plus a to-do list. No recordings or App Store upload until Monday. **Testing plan (owner):** develop and
+  tune on the big public set (50 ASAP/MAESTRO pieces with correct scores, OLiMPiC scanned pages), final test on the owner's
+  Schumann recordings; "A change ships only if it helps on the big database and doesn't hurt on my recordings." Work lives
+  on branch `claude/1.2.2-wip` until it ships.
+- **Private files: Google Drive folder "ScoreAtlas"** (owner's, 2026-12-12): `Recordings` (Schumann memos Part 1, Part 2,
+  V1.0 Test; Encourage One Another Tests 1–5; the first Schumann memo no longer exists), `Sheet music` (Henle, Peters,
+  Encourage One Another, Count on Me), `Lab (Claude)` (lab notes NOTES6 with the current-state page on top, lab-bundle
+  tarballs: tools, answer keys, transcriptions, readings, trained sound models, Audiveris patches). Pull what's needed from
+  there at the start of a session; nothing private goes into this public repository.
+- **Saving and context (owner's standing rule, 2026-12-12):** "lose as little as possible, keep as much context as
+  possible, and keep the work fast and good."
+  1. The auto-continue scheduled task runs every hour; each run starts by re-reading the current-state page (top of the lab
+     notes) and CLAUDE.md and ends by saving (2). Keep its prompt matching the current-state page.
+  2. Upload the lab notes and any new or changed tools to the Drive folder every hour, every time the owner sends "report",
+     and right after any important result or decision. Push tested code to the work branch as soon as it passes its tests,
+     even when it's switched off. Write lasting decisions and rules into CLAUDE.md right away (e.g. the owner's choices about
+     what ships).
+  3. Keep a "current state" page at the top of the lab notes: what's running, latest results, decisions and why, things
+     tried that didn't work and why, open questions, next steps, how to restart everything after a machine restart. Keep a
+     dated decision log (the owner's choices and Claude's, with reasons). Write the important part of the owner's questions
+     and instructions into the notes or CLAUDE.md, in their own words where it matters. Update the current-state page
+     before and after context compaction; after compacting, re-read it and CLAUDE.md and check nothing is missing.
+  4. Everything that can't be recreated goes to Drive: the owner's recordings and PDFs, answer keys, transcriptions, trained
+     piano-sound models, Audiveris patches. A file too big to upload: tell the owner, who adds it.
+  5. Keep working memory lean: big logs and outputs go to files; only the summary lines in chat. Write results into the notes
+     as they come.
+  6. Quality stays the same: test on the big public set and the owner's recordings; ship only what helps on both.
 - The repository is public: never commit the owner's sheet music or recordings.

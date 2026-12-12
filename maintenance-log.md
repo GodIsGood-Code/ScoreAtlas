@@ -140,3 +140,13 @@ anything personal here. Only versions, numbers, pass/fail, and decisions.
 - Tests: all pass (reader-server after installing tesseract-ocr in the fresh container).
 - Bills: nothing.
 - Audiveris: newest release still 5.11.0 (already tested); nothing to do.
+
+### 2026-12-12
+- Feedback: none. App Store (live, 1.0): no ratings or reviews yet (us, gb, ca, au, de). GitHub issues/comments: none.
+  Gmail: nothing relevant in the last 26 h (one App Store marketing pitch, ignored). Web search: nothing about this app.
+- Server: version 8, 0.43 s, queued 0, reading 0. Live Warm-ups reading 50 s, 59 of 64 bars. `/v1/numbers` → "185".
+- Site and web app: all 200, www redirects. Pages deploys: all succeeded (one cancelled 2026-12-11 11:51, superseded
+  by the next run seconds later: normal).
+- Tests: all pass (reader-server after installing tesseract-ocr in the fresh container).
+- Bills: nothing.
+- Audiveris: newest release still 5.11.0 (already tested); nothing to do.
