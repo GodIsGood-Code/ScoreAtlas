@@ -1,0 +1,146 @@
+ScoreAtlas fix for Audiveris 5.9.0: an 8va/8vb line covers the dashes printed after its sign (5.9.0 gave every line a fixed short length, so notes later under the line were read an octave off).
+
+diff --git a/app/src/main/java/org/audiveris/omr/sig/inter/OctaveShiftInter.java b/app/src/main/java/org/audiveris/omr/sig/inter/OctaveShiftInter.java
+index 72679a415..2770f3d8c 100644
+--- a/app/src/main/java/org/audiveris/omr/sig/inter/OctaveShiftInter.java
++++ b/app/src/main/java/org/audiveris/omr/sig/inter/OctaveShiftInter.java
+@@ -28,6 +28,8 @@ import org.audiveris.omr.math.PointUtil;
+ import org.audiveris.omr.sheet.Part;
+ import org.audiveris.omr.sheet.Scale;
+ import org.audiveris.omr.sheet.Sheet;
++import org.audiveris.omr.sheet.Picture;
++import ij.process.ByteProcessor;
+ import org.audiveris.omr.sheet.Staff;
+ import org.audiveris.omr.sheet.StaffManager;
+ import org.audiveris.omr.sheet.SystemInfo;
+@@ -902,12 +904,129 @@ public class OctaveShiftInter
+         final OctaveShiftInter os = new OctaveShiftInter(glyph, shape, null, grade);
+         final Scale scale = staff.getSystem().getSheet().getScale();
+         final int lineLg = scale.toPixels(DEFAULT_LINE_LENGTH);
+-        os.line = new Line2D.Double(center, new Point(center.x + lineLg, center.y));
++        int endX = center.x + lineLg;
++
++        // ScoreAtlas: follow the dashed (or dotted) line drawn after the value, so the shift covers every chord
++        // under it instead of a fixed short length.
++        try {
++            final Integer traced = traceDashes(glyph, staff);
++
++            if (traced != null) {
++                endX = Math.max(endX, traced);
++            }
++        } catch (Exception ex) {
++            logger.debug("traceDashes failed for {}", glyph, ex);
++        }
++
++        os.line = new Line2D.Double(center, new Point(endX, center.y));
+         os.setStaff(staff);
+ 
+         return os;
+     }
+ 
++    //-------------//
++    // traceDashes //
++    //-------------//
++    /**
++     * Find the abscissa where the dashed line that follows an octave-shift value ends.
++     * The line is looked for at the height of the value glyph: the row holding the most thin horizontal ink just
++     * right of the glyph; then followed to the right while gaps between dashes stay short.
++     *
++     * @return the right end of the line, or null if no line is found
++     */
++    private static Integer traceDashes (Glyph glyph,
++                                        Staff staff)
++    {
++        final Sheet sheet = staff.getSystem().getSheet();
++        final ByteProcessor buf = sheet.getPicture().getSource(Picture.SourceKey.NO_STAFF);
++
++        if (buf == null) {
++            return null;
++        }
++
++        final int il = sheet.getScale().getInterline();
++        final Rectangle gb = glyph.getBounds();
++        final int maxThick = Math.max(2, (int) Math.round(0.4 * il));
++        final int x0 = gb.x + gb.width;
++        final int right = Math.min(buf.getWidth() - 1, staff.getAbscissa(HorizontalSide.RIGHT) + il / 2);
++        final int yLo = Math.max(0, gb.y - il / 4);
++        final int yHi = Math.min(buf.getHeight() - 1, gb.y + gb.height + il / 4);
++
++        // Best row: most thin ink within 6 interlines right of the glyph (after up to 3 for "va")
++        final int probeEnd = Math.min(right, x0 + 6 * il);
++        int bestY = -1, bestCount = 0;
++
++        for (int y = yLo; y <= yHi; y++) {
++            int count = 0;
++
++            for (int x = x0 + 1; x <= probeEnd; x++) {
++                if (thinInk(buf, x, y, maxThick)) {
++                    count++;
++                }
++            }
++
++            if (count > bestCount) {
++                bestCount = count;
++                bestY = y;
++            }
++        }
++
++        if (bestY < 0 || bestCount < Math.max(3, il / 2)) {
++            return null;
++        }
++
++        // Follow the line: stop after a gap longer than 2 interlines (3.5 before the first dash)
++        int lastInk = -1;
++
++        for (int x = x0 + 1; x <= right; x++) {
++            boolean ink = false;
++
++            for (int y = Math.max(0, bestY - 1); y <= Math.min(buf.getHeight() - 1, bestY + 1); y++) {
++                if (thinInk(buf, x, y, maxThick)) {
++                    ink = true;
++                    break;
++                }
++            }
++
++            if (ink) {
++                lastInk = x;
++            } else {
++                final int gap = x - ((lastInk < 0) ? x0 : lastInk);
++
++                if (gap > ((lastInk < 0) ? 3.5 * il : 2.0 * il)) {
++                    break;
++                }
++            }
++        }
++
++        return (lastInk < 0) ? null : lastInk;
++    }
++
++    //---------//
++    // thinInk //
++    //---------//
++    private static boolean thinInk (ByteProcessor buf,
++                                    int x,
++                                    int y,
++                                    int maxThick)
++    {
++        if (buf.get(x, y) != 0) {
++            return false;
++        }
++
++        int run = 1;
++
++        for (int yy = y - 1; yy >= 0 && buf.get(x, yy) == 0 && run <= maxThick; yy--) {
++            run++;
++        }
++
++        for (int yy = y + 1; yy < buf.getHeight() && buf.get(x, yy) == 0 && run <= maxThick; yy++) {
++            run++;
++        }
++
++        return run <= maxThick;
++    }
++
+     //~ Inner Classes ------------------------------------------------------------------------------
+ 
+     //-----------//

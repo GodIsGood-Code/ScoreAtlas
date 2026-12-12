@@ -96,6 +96,7 @@ export class Reader {
         if (s.state === "failed") { Object.assign(j, { state: "failed", error: s.error || "Audiveris couldn't read this PDF.", reason: s.reason || null }); continue; }
         if (s.state === "done") {
           j.state = "fetching";
+          j.skipped = s.skipped || [];
           const files = [];
           for (const name of s.files) {
             const f = await fetch(`${this.url}/v1/jobs/${j.id}/files/${encodeURIComponent(name)}`, { cache: "no-store" });

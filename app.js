@@ -39,7 +39,7 @@ const reader = new Reader({
   onReady: async (job, files) => {
     // a PDF with several movements comes back as one file per movement: the first is added, the rest kept for later
     const first = files[0];
-    await saveLesson(`${job.key}|read`, { name: first.name, bytes: first.bytes, more: files.length - 1, other: job.other || null });
+    await saveLesson(`${job.key}|read`, { name: first.name, bytes: first.bytes, more: files.length - 1, other: job.other || null, skipped: job.skipped || [] });
     if (state.key === job.key) await applyRead(job.key);
     else toast(`The sheet music for “${job.name}” is ready. Open it to follow.`, 4000);
     if (library.isOpen) library.refresh();
@@ -2001,7 +2001,7 @@ async function addScore(bytes, name, options = {}) {
       readByApp: !!(options.readByApp || (options.readByApp === undefined && sec0ReadByApp(bytes))),
       layoutVersion: LAYOUT_VERSION,
       meters: 1, // bar lengths fitted to the meter (1.2.1)
-      partList: full.parts.map((p) => ({ name: p.name, staves: p.staves, notes: p.notes })),
+      partList: full.parts.map((p) => ({ name: p.name, staves: p.staves, notes: p.notes, bars: p.bars, along: p.along })),
       // bar numbers as printed on the pianist's pages (they differ from another edition's)
       barInfo: score.measures.map((m, i) => ({ number: anchors ? String(barNo[i]) : m.number, quarters: m.quarters, tempo: m.tempo })),
     });
@@ -3034,7 +3034,9 @@ async function applyRead(key) {
   await forgetLesson(`${key}|read`);
   await addScore(r.bytes, r.name, { quiet: true, readByApp: true, printedCounts: printedCounts(printed) });
   if (state.key !== key) return;
-  if (scoreSectionOf()) toast(`${r.other ? "The cleaner copy is read" : "The music is read"}: tap Follow and play.${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, 5000);
+  const sk = r.skipped && r.skipped.length ? r.skipped : null;
+  const skipped = !sk ? "" : ` The reader couldn't read ${sk.length === 1 ? `page ${sk[0]}` : `pages ${sk.slice(0, -1).join(", ")} and ${sk[sk.length - 1]}`}: the app follows the others${sk.length === 1 ? " and turns past it" : ""}.`;
+  if (scoreSectionOf()) toast(`${r.other ? "The cleaner copy is read" : "The music is read"}: tap Follow and play.${skipped}${r.more ? ` (This PDF has ${r.more + 1} movements; the first was added.)` : ""}`, sk ? 9000 : 5000);
   else toast("The reader sent back sheet music the app couldn't use. Try Teach instead.", 5000);
 }
 // bars on each page from the numbers printed on the pages: only pages whose own first number and the next page's were

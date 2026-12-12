@@ -212,9 +212,13 @@ It is built on the following open-source software, with thanks.</p>
 optical music recognition program by Hervé Bitteur and contributors, licensed under the
 <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License, version 3</a>. Its complete source code is
 at <a href="https://github.com/Audiveris/audiveris/tree/5.9.0">github.com/Audiveris/audiveris (tag 5.9.0)</a>. ScoreAtlas uses it
-as a separate program, with two small differences in our build: one optional library Audiveris doesn't use for exporting
-is left out, and a one-line fix stops a crash on some tempo markings (in <code>MetronomeInter.java</code>; it made a whole PDF fail to
-read). Before Audiveris reads a PDF, ScoreAtlas's own code straightens curved pages and evens out their contrast (scans of bound
+as a separate program, built with a few changes of ours: one optional library Audiveris doesn't use for exporting
+is left out, a one-line fix stops a crash on some tempo markings (in <code>MetronomeInter.java</code>; it made a whole PDF fail to
+read), and our fixes to how it reads scans (octave lines, crashes that stopped a page, the other pages kept when one page
+fails, beams, notes on ledger lines, key signatures with closely packed flats, clefs in the middle of a line, chords that
+were left out of the export). Each fix is a patch file in
+<a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server/audiveris-patches">server/audiveris-patches</a>, saying what it
+changes and why: the source of our build is Audiveris 5.9.0 plus those files, under the same license. Before Audiveris reads a PDF, ScoreAtlas's own code straightens curved pages and evens out their contrast (scans of bound
 books often have bent staff lines); the program itself is unchanged by that. Exactly how the reader is built and run (the
 build recipe, Docker image and the small service around it) is public in
 <a href="https://github.com/GodIsGood-code/ScoreAtlas/tree/main/server">ScoreAtlas's server folder</a>. Its text recognition uses

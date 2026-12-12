@@ -42,6 +42,10 @@ export function readScore(input) {
   const partInfo = [];
   if (!parts.length) throw new Error("This MusicXML file has no music in it.");
   const title = textOf(child(root, "work"), "work-title") || textOf(root, "movement-title") || "";
+  // Audiveris (ours, patched) numbers each page by its sheet in the PDF: a sheet it couldn't read leaves a gap
+  // instead of shifting the pages after it. Other programs' page numbers may be printed ones, so only Audiveris's.
+  const software = textOf(child(child(root, "identification"), "encoding"), "software") || "";
+  const sheetNumbers = /audiveris/i.test(software);
 
   const count = Math.max(...parts.map((p) => children(p, "measure").length));
   const measures = Array.from({ length: count }, () => ({
@@ -66,7 +70,9 @@ export function readScore(input) {
         switch (el.name) {
           case "print":
             if (pi === 0) {
-              if (el.attrs["new-page"] === "yes" && mi > 0) { page++; system = 1; }
+              const sheet = sheetNumbers ? parseInt(el.attrs["page-number"], 10) : NaN;
+              if (sheet > 0 && (mi === 0 || el.attrs["new-page"] === "yes")) { if (sheet !== page) { page = sheet; system = 1; } else if (mi > 0) system++; }
+              else if (el.attrs["new-page"] === "yes" && mi > 0) { page++; system = 1; }
               else if (el.attrs["new-system"] === "yes" && mi > 0) system++;
             }
             break;
@@ -159,6 +165,13 @@ export function readScore(input) {
     const notes = measures.reduce((n, m) => n + m.notes.filter((x) => x.part === pi).length, 0);
     partInfo.push({ id: part.attrs.id || `P${pi + 1}`, name: partNames[part.attrs.id] || "", staves, notes });
   });
+  // bars: measures where a part has notes; along[j]: measures where it plays together with part j (a second piano
+  // playing beside the first, versus bits of one piano that a reader split off on other lines; see suggestParts)
+  for (const p of partInfo) { p.bars = 0; p.along = new Array(partInfo.length).fill(0); }
+  for (const m of measures) {
+    const has = [...new Set(m.notes.map((n) => n.part))];
+    for (const i of has) { partInfo[i].bars++; for (const j of has) if (j !== i) partInfo[i].along[j]++; }
+  }
   return { title, measures, parts: partInfo, pages: measures.length ? measures[measures.length - 1].page : 0, stavesPerSystem };
 }
 
@@ -357,6 +370,17 @@ export function suggestParts(parts) {
   const solo = parts.map((p, i) => (/solo/i.test(p.name || "") && big(i) ? i : -1)).filter((i) => i >= 0);
   if (solo.length) mine = solo;
   else if (mine && mine.length > 1) {
+    // a two-piano score whose labels the reader garbled ("Klawer l", "[I", "11"): parts that play in the same bars as
+    // the main piano part (the one with the most notes, and clearly more than any of them) are the second piano or
+    // bits of it; parts on other lines (one piano split by the reader) are kept
+    if (mine.every((i) => parts[i].along)) {
+      const main = mine.reduce((a, i) => (parts[i].notes > parts[a].notes ? i : a), mine[0]);
+      const beside = (i) => i !== main && parts[i].bars > 0 && (parts[i].along[main] || 0) >= 0.5 * parts[i].bars;
+      const others = mine.filter(beside);
+      if (others.length && parts[main].notes >= 1.5 * Math.max(...others.map((i) => parts[i].notes))) mine = mine.filter((i) => !beside(i));
+    }
+  }
+  if (!solo.length && mine && mine.length > 1) {
     const orch = (i) => /orch|tutti|(piano|klavier|pf|pno)\.?\s*(ii|2)\b|\bii\b|second/i.test(parts[i].name || "");
     const first = mine.filter((i) => !orch(i));
     if (first.length && first.length < mine.length) mine = first;
@@ -389,7 +413,10 @@ export function withPageStarts(score, starts, first = 1) {
 // The sheet music's own pages moved later in the PDF (it starts on PDF page `first`)
 export function shiftPages(score, first = 1) {
   if (first <= 1) return score;
-  return { ...score, measures: score.measures.map((m) => ({ ...m, page: m.page + first - 1 })), pages: score.pages + first - 1 };
+  // the first bar lands on page `first` (a file that already numbers its pages, like ours from Audiveris, may start later)
+  const d = first - (score.measures.length ? score.measures[0].page : 1);
+  if (!d) return score;
+  return { ...score, measures: score.measures.map((m) => ({ ...m, page: Math.max(1, m.page + d) })), pages: Math.max(1, score.pages + d) };
 }
 
 // "12, 27 41" -> [12, 27, 41]

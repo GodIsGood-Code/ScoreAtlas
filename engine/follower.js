@@ -39,6 +39,7 @@ export const FOLLOW_SETTINGS = {
   searchFactor: 4, // the search uses groups of this many frames
   pause: 1.0, // seconds of silence after which the pianist may restart anywhere
   queryLength: 2.5, // seconds of recent playing that are looked up
+  barStartCost: 0, // after a restart, a place away from a bar's start costs this much more in the first look (see search.js)
   opinionWeight: 0.5, // where the pianist's own takes cover a place, how much they count beside the sheet music (see search.js)
   // The takes can overrule "tracking well" (1.1.2): while the tracker still fits where it is, a far place that a take
   // covers is taken (with the usual votes) when it fits at most `takesOverrule` times the cost here and the take fits it at
@@ -49,6 +50,7 @@ export const FOLLOW_SETTINGS = {
   minQuery: 0.8, // seconds of playing needed before looking up
   searchEvery: 0.15, // seconds between lookups while lost
   checkEvery: 0.5, // seconds between lookups while tracking (to catch jumps)
+  checkAfterPause: 0, // ... and while a jump is expected after a pause, until settled (0: checkEvery)
   separation: 3, // seconds: places closer than this count as the same place
   goodCost: 0.2, // a lookup result must be at least this good to be trusted (good matches are about 0.03–0.06)
   // Compared with how well a typical place in the piece fits (the "background"), real playing matches at under
@@ -69,6 +71,13 @@ export const FOLLOW_SETTINGS = {
     decideMass: 0.5, // following: move there when it holds this much ...
     over: 3, // ... and this many times the belief near where the follower is ...
     fitCost: 0.5, // ... and the notes fit there at most this badly (cost per note; noodling fits nowhere)
+    // The notes vouch for where the follower is: when the last look put at least `vouch` of the note belief near it and
+    // the notes fit there, a poor sound match (pedal, a dense passage) doesn't make it unsure or lost (0: off). The look
+    // must come `vouchAfter` seconds after the last restart, pause or jump (before that, its notes belong elsewhere) and
+    // at most `vouchFresh` seconds ago.
+    vouch: 0,
+    vouchAfter: 2.5,
+    vouchFresh: 2.5,
     votes: 1, // ... in this many updates in a row
     anchorMass: 0.8, // leaving the page the pianist turned to (or started on) takes this much
     runMass: 0.8, // ... and so does leaving the place during a run-through
@@ -288,6 +297,7 @@ export class Follower {
     this.expectJump = true; // right after a pause or a page flip, a jump needs less proof
     this.holdTurns = false; // after a pause, wait until we know whether the pianist went on or restarted
     this.recent = [];
+    this.recentFresh = true; // the recent frames begin where the playing (re)started (see barStartCost)
     this.history = []; // the last `longQuery` seconds of playing, to tell copies of the same music apart
     this.resumeAt = resume >= 0 ? resume : -1; // where the pianist stopped last time (a lesson frame), if known
     this.pageAt = lesson.pageAt;
@@ -298,7 +308,7 @@ export class Follower {
     this.sinceBelief = 0;
     this.frames = {
       maxGap: s(settings.maxGap), pause: s(settings.pause), query: s(settings.queryLength), minQuery: s(settings.minQuery),
-      searchEvery: s(settings.searchEvery), checkEvery: s(settings.checkEvery), jump: s(settings.jumpDistance),
+      searchEvery: s(settings.searchEvery), checkEvery: s(settings.checkEvery), checkAfterPause: settings.checkAfterPause > 0 ? s(settings.checkAfterPause) : 0, jump: s(settings.jumpDistance),
       lost: s(settings.lostAfter), ahead: s(settings.anticipation), back: s(settings.searchBack), flip: s(settings.flipHint),
       holdRelease: s(settings.holdRelease), scoreLead: s(settings.scoreLead || 0), farAgree: s(settings.farAgree),
       anchor: s(settings.anchorTime || 30), long: s(settings.longQuery || 10),
@@ -421,7 +431,7 @@ export class Follower {
     this.clock = (this.clock || 0) + 1;
     if (frame.time !== undefined) this.lastTime = frame.time;
     this.recent.push(frame);
-    if (this.recent.length > F.query) this.recent.shift();
+    if (this.recent.length > F.query) { this.recent.shift(); this.recentFresh = false; }
     this.history.push(frame);
     if (this.history.length > F.long) this.history.shift();
     if (this.flip && --this.flip.left <= 0) this.flip = null;
@@ -437,7 +447,7 @@ export class Follower {
     const due = (share) => B && this.sinceBelief >= share * B.cfg.every * FRAME_RATE && this.enoughToLookUp();
     if (B && !this.cfg.beliefAssist) { if (due(1)) this.beliefStep(); }
     else if (this.status === "searching" && this.sinceLookup >= F.searchEvery) { this.lookUp(); if (due(1)) this.beliefStep(); }
-    else if (this.status === "following" && this.sinceLookup >= F.checkEvery) { this.checkForJump(); if (due(0.5)) this.beliefStep(); }
+    else if (this.status === "following" && this.sinceLookup >= (this.expectJump && F.checkAfterPause > 0 ? F.checkAfterPause : F.checkEvery)) { this.checkForJump(); if (due(0.5)) this.beliefStep(); }
     this.turnOnTempo();
     return this.state();
   }
@@ -461,6 +471,7 @@ export class Follower {
     this.lastRestart = this.clock || 0;
     this.steady = 0; // a stop ends a run-through
     this.recent = []; // what was played before the pause may be from somewhere else
+    this.recentFresh = true;
     this.history = [];
     this.trail = []; // ... and the pace may be different
     this.stallTrail = [];
@@ -510,7 +521,7 @@ export class Follower {
     this.goodRun = this.trackingWell() ? (this.goodRun || 0) + 1 : 0;
     if (this.holdTurns && this.goodRun >= this.frames.holdRelease) this.holdTurns = false;
 
-    if (this.recentCost > cfg.unsureCost) {
+    if (this.recentCost > cfg.unsureCost && !this.notesVouch()) {
       if (++this.lostRun > F.lost) {
         this.lostAt = { position: this.position, clock: this.clock, pace: this.pace(), runThrough: this.inRunThrough };
         this.status = "searching";
@@ -527,6 +538,7 @@ export class Follower {
       while (this.turnIndex < turns.length && turns[this.turnIndex].frame < end) this.show(turns[this.turnIndex++].page, "turn");
       this.status = "searching";
       this.recent = [];
+      this.recentFresh = true;
       this.sinceLookup = 0;
     }
   }
@@ -824,7 +836,7 @@ export class Follower {
   searchRecent() {
     const c = this.searchCache;
     if (c && c.clock === this.clock && c.n === this.recent.length) return c.result;
-    const result = this.searcher.search(this.recent);
+    const result = this.searcher.search(this.recent, { fromStart: this.recentFresh });
     this.searchCache = { clock: this.clock, n: this.recent.length, result };
     return result;
   }
@@ -1001,6 +1013,7 @@ export class Follower {
     const B = this.noteBelief, N = this.cfg.notes, F = this.frames, se = this.searcher;
     const lag = this.lastTime !== undefined ? Math.max(0, Math.round((this.lastTime - upTo) * FRAME_RATE)) : Math.round(N.lag * FRAME_RATE);
     const est = B.best(), frame = B.estimateFrame(lag), cEst = B.cost[est.coarse];
+    if (N.vouch > 0) { const hc = se.coarseIndex(Math.max(this.lesson.startOf[this.position], this.position - lag)); this.noteHere = { clock: this.clock || 0, mass: B.massNear(hc), cost: B.cost[hc] }; }
     this.noteEst = { frame, mass: est.mass, cost: cEst };
     if (cEst > N.fitCost) { this.nVote = null; return; } // the notes fit nowhere well (noodling, or misheard)
     // (at the end of the music, what follows is a held chord or a restart: only a pause first says restart)
@@ -1100,6 +1113,7 @@ export class Follower {
     if (j < 0) return false;
     this.moveTo(j);
     this.recent = []; // what was heard before belongs elsewhere
+    this.recentFresh = true;
     this.anchor = { page: this.pageAt[j], until: (this.clock || 0) + this.frames.anchor, seen: true };
     this.told = { frame: j, clock: this.clock || 0 };
     return true;
@@ -1125,7 +1139,15 @@ export class Follower {
   }
 
   get unsure() {
-    return this.status === "following" && this.recentCost > this.cfg.unsureCost;
+    return this.status === "following" && this.recentCost > this.cfg.unsureCost && !this.notesVouch();
+  }
+
+  // Whether the notes heard vouch for where the follower is (see vouch in FOLLOW_SETTINGS.notes)
+  notesVouch() {
+    const N = this.cfg.notes, h = this.noteHere;
+    if (!N || !(N.vouch > 0) || !h) return false;
+    if (h.clock < (this.lastRestart || 0) + N.vouchAfter * FRAME_RATE) return false;
+    return (this.clock || 0) - h.clock <= N.vouchFresh * FRAME_RATE && h.mass >= N.vouch && h.cost <= N.fitCost;
   }
 
   state() {

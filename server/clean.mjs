@@ -153,7 +153,36 @@ export function cleanPage(img, { straight = true, contrast = true, bw = false, p
   return { w: img.w, h: img.h, gray, curved, dpi: img.dpi };
 }
 
-// A PDF of grayscale pages (one image each, Flate-compressed), at 300 dpi
+// The staff spacing of a page in pixels: the most common sum of a black run and the white run below it, down the
+// columns (Audiveris measures it the same way). Not meaningful on a page without staves.
+export function staffSpacing(gray, w, h) {
+  const combo = new Uint32Array(256);
+  for (let x = 0; x < w; x += 3) {
+    let y = 0;
+    while (y < h && gray[y * w + x] >= 128) y++;
+    while (y < h) {
+      let b = 0, wh = 0;
+      while (y < h && gray[y * w + x] < 128) { b++; y++; }
+      while (y < h && gray[y * w + x] >= 128) { wh++; y++; }
+      if (y < h && b + wh < 256) combo[b + wh]++;
+    }
+  }
+  let best = 4;
+  for (let v = 4; v < 256; v++) if (combo[v] > combo[best]) best = v;
+  return best;
+}
+
+// How much to scale a page drawn at 300 dpi so that Audiveris can read it: staff lines too close together (a small
+// page, or a scan shrunk to fit one: Audiveris gives up under 11 pixels between lines) are drawn bigger, to about 20
+// pixels; a page too big for Audiveris (over 20 million pixels) is drawn smaller. 1 for most pages.
+export function pageScale(spacing, w, h, { minSpacing = 13, target = 20, maxPixels = 19.5e6 } = {}) {
+  let f = spacing < minSpacing ? target / Math.max(4, spacing) : 1;
+  f = Math.min(f, Math.sqrt(maxPixels / (w * h)));
+  return Math.abs(f - 1) < 0.05 ? 1 : f;
+}
+
+// A PDF of grayscale pages (one image each, Flate-compressed), sized so that Audiveris, which draws every PDF page at
+// 300 dpi, gets each page's pixels one for one
 function writePdf(pages) {
   const objs = [];
   const add = (body) => { objs.push(body); return objs.length; };
@@ -162,7 +191,7 @@ function writePdf(pages) {
   for (const p of pages) {
     const data = zlib.deflateSync(Buffer.from(p.gray.buffer, p.gray.byteOffset, p.gray.length), { level: 6 });
     const img = add(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from("\nendstream")]));
-    const W = (p.w * 72) / (p.dpi || 300), H = (p.h * 72) / (p.dpi || 300);
+    const W = (p.w * 72) / 300, H = (p.h * 72) / 300;
     const content = Buffer.from(`q ${W.toFixed(2)} 0 0 ${H.toFixed(2)} 0 0 cm /Im0 Do Q`);
     const c = add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`), content, Buffer.from("\nendstream")]));
     kids.push(add(Buffer.from(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${c} 0 R >>`)));
@@ -191,15 +220,26 @@ export async function cleanPdf(inFile, outFile, opts = {}) {
     await run(opts.pdftoppm || "pdftoppm", ["-r", String(dpi), "-gray", inFile, path.join(dir, "p")]);
     const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".pgm")).sort();
     const pages = [], curved = [];
-    for (const f of files) {
-      const img = { ...readPgm(await fs.readFile(path.join(dir, f))), dpi };
+    const scaled = [];
+    for (const [i, f] of files.entries()) {
+      let img = { ...readPgm(await fs.readFile(path.join(dir, f))), dpi };
+      await fs.rm(path.join(dir, f));
+      // a page Audiveris couldn't read at this size is drawn again at a size it can
+      const k = opts.rescale === false ? 1 : pageScale(staffSpacing(img.gray, img.w, img.h), img.w, img.h);
+      if (k !== 1) {
+        const r = Math.round(dpi * k);
+        await run(opts.pdftoppm || "pdftoppm", ["-r", String(r), "-gray", "-f", String(i + 1), "-l", String(i + 1), inFile, path.join(dir, "s")]);
+        const sf = (await fs.readdir(dir)).find((x) => x.startsWith("s") && x.endsWith(".pgm"));
+        img = { ...readPgm(await fs.readFile(path.join(dir, sf))), dpi: r };
+        await fs.rm(path.join(dir, sf));
+        scaled.push({ page: i + 1, dpi: r });
+      }
       const c = cleanPage(img, opts);
       curved.push(Math.round(c.curved));
       pages.push(c);
-      await fs.rm(path.join(dir, f));
     }
     await fs.writeFile(outFile, writePdf(pages));
-    return { pages: pages.length, curved };
+    return { pages: pages.length, curved, scaled };
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
@@ -208,5 +248,5 @@ export async function cleanPdf(inFile, outFile, opts = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [a, b, ...flags] = process.argv.slice(2);
   const dpiFlag = flags.find((f) => f.startsWith("--dpi="));
-  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), pencil: !flags.includes("--no-pencil"), ledgers: flags.includes("--ledgers"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
+  cleanPdf(a, b, { straight: !flags.includes("--no-straight"), contrast: !flags.includes("--no-contrast"), bw: flags.includes("--bw"), pencil: !flags.includes("--no-pencil"), ledgers: flags.includes("--ledgers"), rescale: !flags.includes("--no-rescale"), dpi: dpiFlag ? +dpiFlag.slice(6) : 300 }).then((r) => console.log(JSON.stringify(r)));
 }

@@ -1,0 +1,54 @@
+ScoreAtlas fix for Audiveris 5.9.0: three crashes that stopped a whole page (a multiple-rest search at the image border, stem lengths past the last profile, a slur search with no staff around).
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/curve/ArcRetriever.java b/app/src/main/java/org/audiveris/omr/sheet/curve/ArcRetriever.java
+index 009843e2c..c92315217 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/curve/ArcRetriever.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/curve/ArcRetriever.java
+@@ -283,6 +283,10 @@ public class ArcRetriever
+         Point p0 = points.get(0);
+         Staff staff = sheet.getStaffManager().getClosestStaff(p0);
+ 
++        if (staff == null) {
++            return false; // No staff around (a crash here stopped the whole sheet)
++        }
++
+         if (staff.isTablature()) {
+             // No slur within a tablature area
+             return true;
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/grid/StaffProjector.java b/app/src/main/java/org/audiveris/omr/sheet/grid/StaffProjector.java
+index 3b163c548..d583be03e 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/grid/StaffProjector.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/grid/StaffProjector.java
+@@ -894,6 +894,10 @@ public class StaffProjector
+         final List<StaffPeak> peaksFound = new ArrayList<>();
+         boolean halfMode = ((peakMode == PeakMode.INITIAL_HALF) || (peakMode == PeakMode.HALF));
+ 
++        // Stay within projection range (a multiple-rest serif near the image border went out)
++        xMin = Math.max(xMin, projection.getStart());
++        xMax = Math.min(xMax, projection.getStop());
++
+         int start = -1;
+         int stop = -1;
+ 
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/stem/StemBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/stem/StemBuilder.java
+index 65108d54a..a750400f0 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/stem/StemBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/stem/StemBuilder.java
+@@ -603,7 +603,16 @@ public class StemBuilder
+      */
+     public int getLength (int profile)
+     {
+-        return lengthMap.get(profile);
++        final Integer length = lengthMap.get(profile);
++
++        if (length != null) {
++            return length;
++        }
++
++        // Retrieval may have stopped before reaching this profile: use the closest lower one
++        final Entry<Integer, Integer> lower = lengthMap.floorEntry(profile);
++
++        return (lower != null) ? lower.getValue() : 0;
+     }
+ 
+     //-------------//

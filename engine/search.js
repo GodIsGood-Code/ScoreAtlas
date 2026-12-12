@@ -116,6 +116,24 @@ export class Searcher {
     this.ends = ends;
     this.prev = new Float64Array(M);
     this.cur = new Float64Array(M);
+    // After a restart, the playing begins at the start of a bar far more often than in the middle of one: the first
+    // step of a search that begins where the playing (re)started costs `barStartCost` more away from a bar's start
+    // (coarse positions within one of a bar's first frame; places without bars, taught sections, are never penalized)
+    this.barStartCost = settings.barStartCost || 0;
+    this.barStart = null;
+    if (this.barStartCost > 0 && L.played) {
+      const bs = new Uint8Array(M);
+      let any = false;
+      for (let f = 0; f < L.length; f++) {
+        if (!(L.played[f] >= 0)) { bs[this.coarseIndex(f)] = 1; continue; }
+        if (f > 0 && L.played[f] !== L.played[f - 1]) {
+          any = true;
+          const c = this.coarseIndex(f);
+          for (let d = -1; d <= 1; d++) if (c + d >= 0 && c + d < M) bs[c + d] = 1;
+        }
+      }
+      this.barStart = any ? bs : null;
+    }
   }
 
   // The pianist's takes, coarsened like the lesson, each coarse position mapped (foldTo) to the sheet music's coarse
@@ -215,13 +233,15 @@ export class Searcher {
   // frames: recent live frames, oldest first. Returns up to 5 distinct candidate places, best first,
   // each { frame (lesson frame where the recent playing ends), cost (average per step, lower is better) },
   // plus the cost of ending at every coarse lesson position (`row`) for costNear.
-  search(frames) {
+  // (opts.fromStart: the frames begin where the playing (re)started, see barStartCost)
+  search(frames, opts = {}) {
     const { cfg, factor, coarse: C } = this;
     // quiet before the playing began says nothing about where it is, but would count against places that come after
     // sound in the piece and for places after rests (and the very start of the piece has nothing before it at all)
     let lead = 0;
     while (lead < frames.length && !frames[lead].sounding) lead++;
-    if (lead > 0 && frames.length - lead >= 40) frames = frames.slice(lead);
+    const resumed = lead > 0 && frames.length - lead >= 40;
+    if (resumed) frames = frames.slice(lead);
     const Q = coarsen(frames.length, factor, (i) => frames[i], true);
     const n = Q.length, M = C.length;
     if (n === 0 || M === 0) return { candidates: [], row: null };
@@ -230,6 +250,7 @@ export class Searcher {
     const tr = this.trust, dc = cfg.doubtCost;
     const pc = tr ? (i, j) => { const c = pairCost(Q, i, C, j, cfg, ow[j]); return tr[j] < 1 ? tr[j] * c + (1 - tr[j]) * dc : c; } : (i, j) => pairCost(Q, i, C, j, cfg, ow[j]);
     for (let j = 0; j < M; j++) prev[j] = pc(0, j);
+    if ((resumed || opts.fromStart) && this.barStart) for (let j = 0; j < M; j++) if (!this.barStart[j]) prev[j] += this.barStartCost;
     const first = this.first;
     for (let i = 1; i < n; i++) {
       for (let j = 0; j < M; j++) {

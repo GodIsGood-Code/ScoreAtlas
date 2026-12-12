@@ -75,6 +75,26 @@ check("piano suggested among choir parts", suggestParts([{ name: "Part I", stave
 check("a two-staff part counts as piano", suggestParts([{ name: "", staves: 2, notes: 300 }, { name: "Orchestra", staves: 1, notes: 200 }]).mine, [0]);
 check("a concerto: only the solo part, not the orchestra or bits of it", suggestParts([{ name: "Voice", staves: 1, notes: 19 }, { name: "(Solo)", staves: 2, notes: 7488 }, { name: "Klavier II", staves: 2, notes: 2153 }, { name: "II", staves: 2, notes: 489 }, { name: "H", staves: 2, notes: 387 }]).mine, [1]);
 check("two pianos without a solo label: Piano II is the orchestra", suggestParts([{ name: "Piano I", staves: 2, notes: 900 }, { name: "Piano II", staves: 2, notes: 800 }]).mine, [0]);
+// a two-piano score whose labels the reader garbled: parts playing beside the main one are the orchestra or bits of it;
+// a piano split by the reader on other lines keeps all its bits; similar sizes keep both (a duet, say)
+check("garbled two-piano labels: the main piano part alone", suggestParts([
+  { name: "Voice", staves: 1, notes: 20, bars: 5, along: [0, 0, 0, 0] },
+  { name: "Klawer l", staves: 2, notes: 7253, bars: 493, along: [0, 0, 215, 68] },
+  { name: "Klawer [I", staves: 2, notes: 2439, bars: 241, along: [0, 215, 0, 0] },
+  { name: "11", staves: 2, notes: 231, bars: 24, along: [0, 19, 0, 0] }]).mine, [1]);
+check("one piano split by the reader on other lines: all its bits", suggestParts([
+  { name: "Piano", staves: 2, notes: 900, bars: 40, along: [0, 0] },
+  { name: "Pianc", staves: 2, notes: 300, bars: 12, along: [0, 0] }]).mine, [0, 1]);
+check("two pianos of similar size side by side: both", suggestParts([
+  { name: "Piano A", staves: 2, notes: 900, bars: 40, along: [0, 40] },
+  { name: "Piano B", staves: 2, notes: 800, bars: 40, along: [40, 0] }]).mine, [0, 1]);
+{
+  const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure><measure number="2"><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration></note></measure></part>
+<part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes><note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration></note></measure><measure number="2"><note><rest/><duration>4</duration></note></measure></part></score-partwise>`;
+  const s = readScore(new TextEncoder().encode(xml));
+  check("parts know the bars they play in, and with whom", s.parts.map((p) => [p.bars, p.along]), [[2, [0, 1]], [1, [1, 0]]]);
+}
 check("no clear piano: keep everything", suggestParts([{ name: "Flute", staves: 1, notes: 300 }, { name: "Piano", staves: 2, notes: 100 }]).mine, null);
 {
   const one = { measures: [1, 2, 3, 4].map((n) => ({ number: String(n), page: n < 3 ? 1 : 2, notes: [] })), pages: 2 };
@@ -103,5 +123,20 @@ check("no clear piano: keep everything", suggestParts([{ name: "Flute", staves: 
   // a cadenza written as one long bar is left as it is
   const d = readScore(xml([{}, {}, { notes: "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5" }, {}]));
   check("a cadenza bar (12 quarters in 4/4) left alone", fitMeters(d).fitted, 0);
+}
+// Pages: Audiveris numbers each page by its sheet in the PDF (a sheet it couldn't read leaves a gap); other files count new-page
+{
+  const pr = (attrs) => `<print ${attrs}/>`;
+  const aud = (x) => x.replace("<score-partwise version=\"3.1\">", "<score-partwise version=\"3.1\"><identification><encoding><software>Audiveris 5.9.0</software></encoding></identification>");
+  const ms = [{ marks: pr('page-number="1"') }, { marks: pr('new-system="yes"') }, { marks: pr('new-page="yes" page-number="3"') }, { marks: pr('new-system="yes"') }, { marks: pr('new-page="yes" page-number="4"') }];
+  const pages = (sc) => sc.measures.map((m) => [m.page, m.system]);
+  check("Audiveris page numbers: sheet 2 missing leaves page 2 empty", pages(readScore(aud(xml(ms)))), [[1, 1], [1, 2], [3, 1], [3, 2], [4, 1]]);
+  check("... other software: pages counted", pages(readScore(xml(ms))), [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1]]);
+  const first = [{ marks: pr('page-number="2"') }, { marks: pr('new-page="yes" page-number="3"') }];
+  check("... sheet 1 missing: the music starts on page 2", pages(readScore(aud(xml(first)))), [[2, 1], [3, 1]]);
+  const same = [{ marks: pr('page-number="1"') }, { marks: pr('new-page="yes" page-number="1"') }];
+  check("... two Audiveris pages on one sheet stay on that page", pages(readScore(aud(xml(same)))), [[1, 1], [1, 2]]);
+  check("... music starts on page 3: a file starting on page 2 moves by one", pages(shiftPages(readScore(aud(xml(first))), 3)), [[3, 1], [4, 1]]);
+  check("... music starts on page 3: a plain file moves by two", pages(shiftPages(readScore(xml([{}, { marks: pr('new-page="yes"') }])), 3)), [[3, 1], [4, 1]]);
 }
 process.exit(fails ? 1 : 0);

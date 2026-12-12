@@ -1,0 +1,30 @@
+ScoreAtlas fix for Audiveris 5.9.0: a beam thickness measured on the page is kept when it reaches half the usual count (5.9.0 fell back to a guess, and on scans with thick beams the beams were then rejected and eighth notes read as quarters).
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/ScaleBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/ScaleBuilder.java
+index 9d4e6f40b..342d36636 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/ScaleBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/ScaleBuilder.java
+@@ -275,7 +275,11 @@ public class ScaleBuilder
+             // Quorum reached or measured value close to guess?
+             final int diff = Math.abs(peak - beamGuess);
+ 
+-            if ((quorumRatio >= 1.0) || (diff <= constants.beamMaxDiff.getValue())) {
++            // A clear local maximum at half the quorum is real beams, not noise:
++            // falling back to the guess there made thick scanned beams look too thick
++            // to be beams, and their notes were read without beams.
++            if ((quorumRatio >= constants.beamMinQuorumRatio.getValue())
++                    || (diff <= constants.beamMaxDiff.getValue())) {
+                 beamKey = peak;
+             }
+ 
+@@ -502,6 +506,10 @@ public class ScaleBuilder
+                 2,
+                 "Maximum difference between beam guess and measurement");
+ 
++        private final Constant.Ratio beamMinQuorumRatio = new Constant.Ratio(
++                0.5,
++                "Minimum ratio of quorum to accept a beam measurement far from the guess");
++
+         private final Constant.Ratio maxWhiteHeightRatio = new Constant.Ratio(
+                 0.25,
+                 "Maximum white length, as ratio of image height");

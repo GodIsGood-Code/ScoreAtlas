@@ -1,0 +1,85 @@
+ScoreAtlas fix for Audiveris 5.9.0: when a page fails, the other pages are still exported (5.9.0 exported nothing), each page numbered by its place in the PDF so the gap doesn't shift the pages after it.
+
+diff --git a/app/src/main/java/org/audiveris/omr/score/PartwiseBuilder.java b/app/src/main/java/org/audiveris/omr/score/PartwiseBuilder.java
+index d9115c754..d0905162a 100644
+--- a/app/src/main/java/org/audiveris/omr/score/PartwiseBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/score/PartwiseBuilder.java
+@@ -3783,6 +3783,12 @@ public class PartwiseBuilder
+                 getPrint().setNewPage(YesNo.YES);
+             }
+ 
++            // Page number: the sheet (image) number, also on the first page
++            if (isFirst.system && isFirst.measure) {
++                getPrint().setPageNumber(
++                        Integer.toString(current.page.getSheet().getStub().getNumber()));
++            }
++
+             // SystemLayout?
+             if (isFirst.measure && !measure.isDummy()) {
+                 SystemLayout systemLayout = factory.createSystemLayout();
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/Book.java b/app/src/main/java/org/audiveris/omr/sheet/Book.java
+index 65a8aa285..b950ac8a1 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/Book.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/Book.java
+@@ -212,6 +212,9 @@ public class Book
+     @XmlElement(name = "sheet")
+     private final List<SheetStub> stubs = new ArrayList<>();
+ 
++    /** Sheets that failed while the others are exported (a gap, not a score break). */
++    private final transient List<SheetStub> failedStubs = new ArrayList<>();
++
+     /**
+      * This is the sequence of logical scores detected in this book.
+      * <p>
+@@ -521,6 +524,11 @@ public class Book
+ 
+         // Group provided sheets pages into scores
+         for (SheetStub stub : stubs) {
++            // A sheet that failed while the others were exported leaves a gap, not a score break
++            if (failedStubs.contains(stub)) {
++                continue;
++            }
++
+             // An invalid or not-selected or not-yet-processed stub triggers a score break
+             if (!validSelectedStubs.contains(stub) || stub.getPageRefs().isEmpty()) {
+                 score = null;
+@@ -590,7 +598,38 @@ public class Book
+     {
+         // Make sure material is ready
+         final boolean swap = (OMR.gui == null) || Main.getCli().isSwap() || swapProcessedSheets();
+-        final boolean ok = transcribe(theStubs, theScores, swap);
++        boolean ok = transcribe(theStubs, theScores, swap);
++
++        if (!ok) {
++            // Export what was read: keep the sheets that went through every step.
++            // Each exported page carries its sheet number (print/@page-number),
++            // so a failed sheet leaves a gap instead of shifting the pages after it.
++            final List<SheetStub> done = new ArrayList<>();
++
++            for (SheetStub stub : theStubs) {
++                if (stub.isValid() && stub.isDone(OmrStep.last())) {
++                    done.add(stub);
++                }
++            }
++
++            if (!done.isEmpty() && (done.size() < theStubs.size())) {
++                logger.warn(
++                        "Transcription failed on some sheets, exporting the {} sheets done: {}",
++                        done.size(),
++                        ids(done));
++                failedStubs.clear();
++                failedStubs.addAll(theStubs);
++                failedStubs.removeAll(done);
++                theStubs = done;
++                theScores.clear();
++
++                try {
++                    ok = transcribe(theStubs, theScores, swap);
++                } finally {
++                    failedStubs.clear();
++                }
++            }
++        }
+ 
+         if (!ok) {
+             logger.info("Could not export since transcription did not complete successfully");

@@ -65,6 +65,13 @@ if (!REAL) {
   const bad = await until(j.id, 20000);
   check("a failed reading says so", bad.state === "failed" && /couldn't read/.test(bad.error), bad.error);
   delete process.env.FAKE_FAIL;
+  // a page breaks down while the others are read: the reading is done, and says which page was skipped
+  process.env.FAKE_PARTIAL = "1";
+  r = await send(Buffer.concat([pdf, Buffer.from("\n% partial\n")]), "Partial.pdf", { "X-ScoreAtlas-Device": "dev-5" });
+  j = await r.json();
+  const part = await until(j.id, 20000);
+  check("a page that breaks down is skipped, the rest is read", part.state === "done" && JSON.stringify(part.skipped) === "[2]", `${part.state} ${JSON.stringify(part.skipped)} of ${part.pages}`);
+  delete process.env.FAKE_PARTIAL;
   // nothing read from the cleaned pages: the original PDF is tried and read
   process.env.FAKE_FAIL_CLEAN = "1";
   r = await send(Buffer.concat([pdf, Buffer.from("\n% fallback\n")]), "Fallback.pdf", { "X-ScoreAtlas-Device": "dev-4" });
@@ -109,6 +116,19 @@ check("server/layout.js is the same as engine/layout.js", fs.readFileSync(path.j
   const r = await cleanPdf(path.join(HERE, "fixtures/scan-test.pdf"), out);
   const head = fs.readFileSync(out).subarray(0, 5).toString("latin1");
   check("pages are cleaned into a new PDF before reading", r.pages === 3 && head === "%PDF-", JSON.stringify(r));
+}
+{
+  // pages whose staff lines are too close for Audiveris (under 13 px apart at 300 dpi) are drawn larger, and pages too
+  // big for it (over 20 million pixels) smaller; others stay as they are
+  const { staffSpacing, pageScale } = await import("../server/clean.mjs");
+  const w = 400, h = 300, staff = (sp) => {
+    const g = new Uint8Array(w * h).fill(255);
+    for (let s = 0; s < 3; s++) for (let l = 0; l < 5; l++) { const y = 20 + s * 90 + l * sp; for (let x = 10; x < w - 10; x++) { g[y * w + x] = 0; g[(y + 1) * w + x] = 0; } }
+    return g;
+  };
+  const s7 = staffSpacing(staff(7), w, h), s16 = staffSpacing(staff(16), w, h);
+  check("staff spacing is measured", s7 === 7 && s16 === 16, `${s7} ${s16}`);
+  check("small staves are drawn larger, big pages smaller, the rest kept", Math.abs(pageScale(7, 1157, 1631) - 20 / 7) < 0.01 && pageScale(16, 2550, 3300) === 1 && Math.abs(pageScale(16, 5479, 7725) - Math.sqrt(19.5e6 / (5479 * 7725))) < 0.001, `${pageScale(7, 1157, 1631)} ${pageScale(16, 2550, 3300)} ${pageScale(16, 5479, 7725)}`);
 }
 {
   // pencil (gray, never near-black) is taken out; a printed ledger line (gray on a scan too, but short, flat and

@@ -42,7 +42,7 @@ export const CONFIG = {
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "8"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "9"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting
@@ -88,7 +88,7 @@ async function pageCount(file) {
 function position(id) { const i = queue.indexOf(id); return i < 0 ? 0 : i + 1; }
 
 function publicJob(j) {
-  return { id: j.id, state: j.state, position: position(j.id), pages: j.pages, page: j.page, files: j.files, error: j.error || null, reason: j.reason || null };
+  return { id: j.id, state: j.state, position: position(j.id), pages: j.pages, page: j.page, files: j.files, error: j.error || null, reason: j.reason || null, skipped: j.skipped || [] };
 }
 
 // Why a reading failed, from what Audiveris said along the way (only these signs are kept, never the music):
@@ -156,13 +156,19 @@ function startAudiveris(j, file) {
   const outDir = path.join(j.dir, "out");
   const child = spawn(CONFIG.audiveris, ["-batch", "-export", "-output", outDir, file], { cwd: j.dir, stdio: ["ignore", "pipe", "pipe"] });
   j.child = child;
-  let tail = "";
+  let tail = "", rest = "";
   j.signs = [];
+  j.done = null;
   const onData = (buf) => {
     const s = buf.toString();
     tail = (tail + s).slice(-4000);
+    const lines = (rest + s).split("\n");
+    rest = lines.pop().slice(-2000); // a line cut between two chunks is read with the next
     // the lines that explain a failure, with the page they're about ("[name#3]")
-    for (const line of s.split("\n")) {
+    for (const line of lines) {
+      // our patched Audiveris exports the pages read when another fails: "... exporting the 3 sheets done: [#1#2#4]"
+      const d = /exporting the \d+ sheets done: \[([#\d]+)\]/.exec(line);
+      if (d) j.done = d[1].split("#").filter(Boolean).map(Number);
       if (!/too low interline|No regularly spaced lines|No significant black lines|flagged as invalid|Error in performing|raw line clusters: 0 /i.test(line)) continue;
       const m = /#(\d+)\]/.exec(line);
       if (j.signs.length < 50) j.signs.push({ page: m ? +m[1] : 0, text: line.slice(0, 300) });
@@ -200,6 +206,8 @@ function startAudiveris(j, file) {
           await fs.rename(f, path.join(j.dir, name));
           j.files.push(name);
         }
+        // pages Audiveris broke down on while the others were read (not blank pages: those aren't music)
+        if (j.done && j.pages) j.skipped = Array.from({ length: j.pages }, (_, i) => i + 1).filter((p) => !j.done.includes(p) && j.signs.some((x) => x.page === p && /Error in performing/.test(x.text)));
         j.state = "done";
       } else {
         j.state = "failed";
