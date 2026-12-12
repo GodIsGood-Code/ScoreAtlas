@@ -1,0 +1,128 @@
+ScoreAtlas fix for Audiveris 5.9.0: Symbols: a clear clef (grade 0.7 or more) removes the weak heads read from its own strokes and the stems only they hold (5.9.0 let a fake half note inside a mid-line clef win, so the clef was lost)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsBuilder.java
+index 1ea768916..28e6232e1 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsBuilder.java
+@@ -38,9 +38,14 @@ import org.audiveris.omr.sheet.Sheet;
+ import org.audiveris.omr.sheet.Staff;
+ import org.audiveris.omr.sheet.SystemInfo;
+ import org.audiveris.omr.sig.SIGraph;
++import org.audiveris.omr.sig.inter.ClefInter;
++import org.audiveris.omr.sig.inter.HeadInter;
+ import org.audiveris.omr.sig.inter.Inter;
+ import org.audiveris.omr.sig.inter.SmallChordInter;
++import org.audiveris.omr.sig.inter.StemInter;
+ import org.audiveris.omr.sig.relation.Exclusion;
++import org.audiveris.omr.sig.relation.HeadStemRelation;
++import org.audiveris.omr.sig.relation.Relation;
+ import org.audiveris.omr.util.Dumping;
+ import org.audiveris.omr.util.Navigable;
+ import org.audiveris.omr.util.StopWatch;
+@@ -172,11 +177,91 @@ public class SymbolsBuilder
+         watch.start("processClusters");
+         processClusters(systemGraph);
+ 
++        // A clear clef wins over the weak "heads" (and their stems) its own strokes were read as
++        watch.start("clearHeadsUnderClefs");
++        clearHeadsUnderClefs();
++
+         if (constants.printWatch.isSet()) {
+             watch.print();
+         }
+     }
+ 
++    //----------------------//
++    // clearHeadsUnderClefs //
++    //----------------------//
++    /**
++     * A clef found inside a staff (a clef change) is often first read as weak void heads plus a
++     * stem: its loops look like heads, its spine like a stem. The heads lose to the clef in
++     * reduction, but the stem they vouch for wins over it, and the clef is lost.
++     * So, for every clef candidate of grade &ge; minClefOverHeads, weak heads (grade below
++     * maxHeadUnderClef) lying mostly inside it are removed, and so are stems whose heads all are.
++     */
++    private void clearHeadsUnderClefs ()
++    {
++        final double minClef = constants.minClefOverHeads.getValue();
++
++        if (minClef <= 0) {
++            return;
++        }
++
++        final double maxHead = constants.maxHeadUnderClef.getValue();
++        final SIGraph sig = system.getSig();
++        final Set<Inter> doomed = new LinkedHashSet<>();
++
++        for (Inter clef : sig.inters(ClefInter.class)) {
++            if (clef.isRemoved() || clef.isFrozen() || (clef.getGrade() < minClef)) {
++                continue;
++            }
++
++            final Rectangle cb = clef.getBounds();
++
++            for (Inter head : sig.inters(HeadInter.class)) {
++                if (head.isRemoved() || head.isFrozen() || (head.getGrade() >= maxHead)) {
++                    continue;
++                }
++
++                final Rectangle hb = head.getBounds();
++                final Rectangle in = hb.intersection(cb);
++
++                if (!in.isEmpty() && ((double) in.width * in.height >= 0.8 * hb.width * hb.height)) {
++                    doomed.add(head);
++                }
++            }
++        }
++
++        if (doomed.isEmpty()) {
++            return;
++        }
++
++        for (Inter stem : sig.inters(StemInter.class)) {
++            if (stem.isRemoved() || stem.isFrozen()) {
++                continue;
++            }
++
++            boolean any = false;
++            boolean all = true;
++
++            for (Relation rel : sig.getRelations(stem, HeadStemRelation.class)) {
++                any = true;
++
++                if (!doomed.contains(sig.getOppositeInter(stem, rel))) {
++                    all = false;
++                    break;
++                }
++            }
++
++            if (any && all) {
++                doomed.add(stem);
++            }
++        }
++
++        logger.debug("System#{} clefs clear {}", system.getId(), doomed);
++
++        for (Inter inter : doomed) {
++            inter.remove();
++        }
++    }
++
+     //---------------//
+     // evaluateGlyph //
+     //---------------//
+@@ -389,6 +474,14 @@ public class SymbolsBuilder
+                 false,
+                 "Should we print out the stop watch?");
+ 
++        private final Constant.Ratio minClefOverHeads = new Constant.Ratio(
++                0.7,
++                "Minimum grade for a clef to clear weak heads inside it (0 for none)");
++
++        private final Constant.Ratio maxHeadUnderClef = new Constant.Ratio(
++                0.4,
++                "Heads below this grade inside a clear clef are cleared");
++
+         private final Constant.Integer maxPartCount = new Constant.Integer(
+                 "Glyphs",
+                 7,

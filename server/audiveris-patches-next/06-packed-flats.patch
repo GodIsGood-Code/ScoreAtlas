@@ -1,0 +1,188 @@
+ScoreAtlas fix for Audiveris 5.9.0: Key signatures: a missing flat is looked for over a whole flat width, the stems of the next flats cut out (5.9.0 missed flats packed tight, so a key of 4-6 flats read as 2-3 and notes came out a semitone off)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/key/KeyBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/key/KeyBuilder.java
+index 7b1fce775..4102b3549 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/key/KeyBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/key/KeyBuilder.java
+@@ -705,6 +705,14 @@ public class KeyBuilder
+                 2.5,
+                 "Standard alteration height (flat or sharp)");
+ 
++        private final Scale.Fraction stdFlatWidth = new Scale.Fraction(
++                1.0,
++                "Standard flat width, for the lookup of a missing flat");
++
++        private final Constant.Ratio minNeighborGrade = new Constant.Ratio(
++                0.5,
++                "Minimum grade of a neighbor flat to discard its pixels when looking up a flat");
++
+         private final Scale.Fraction minPeakCumul = new Scale.Fraction(
+                 1.25,
+                 "Minimum cumulated value for a peak");
+@@ -906,6 +914,8 @@ public class KeyBuilder
+ 
+         final int stdGlyphHeight;
+ 
++        final int stdFlatWidth;
++
+         final int minTrailingSpace;
+ 
+         final int maxTrailingCumul;
+@@ -959,6 +969,7 @@ public class KeyBuilder
+                 minSharpTrail = specific.toPixels(constants.minSharpTrail);
+ 
+                 stdGlyphHeight = specific.toPixels(constants.stdGlyphHeight);
++                stdFlatWidth = specific.toPixels(constants.stdFlatWidth);
+                 minTrailingSpace = specific.toPixels(constants.minTrailingSpace);
+                 maxTrailingCumul = specific.toPixels(constants.maxTrailingCumul);
+             }
+@@ -1892,13 +1903,27 @@ public class KeyBuilder
+                 if ((alter == null) || (pitchedGrades[i] < Grades.keyAlterMinGrade1)) {
+                     // Adjust slice rectangle, using theoretical pitch
+                     slice.setPitchRect(clef, keyShape, params.stdGlyphHeight);
+-                    extractor.extractAlter(
+-                            roi,
+-                            peaks,
+-                            slice,
+-                            shapes,
+-                            Grades.keyAlterMinGrade2,
+-                            true);
++
++                    if (keyShape == FLAT) {
++                        // Tightly packed flats: look over a whole flat width
++                        extractor.extractAlter(
++                                roi,
++                                peaks,
++                                slice,
++                                shapes,
++                                Grades.keyAlterMinGrade2,
++                                true,
++                                params.stdFlatWidth,
++                                constants.minNeighborGrade.getValue());
++                    } else {
++                        extractor.extractAlter(
++                                roi,
++                                peaks,
++                                slice,
++                                shapes,
++                                Grades.keyAlterMinGrade2,
++                                true);
++                    }
+                 }
+             }
+         }
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/key/KeyExtractor.java b/app/src/main/java/org/audiveris/omr/sheet/key/KeyExtractor.java
+index 06b880300..45a70f193 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/key/KeyExtractor.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/key/KeyExtractor.java
+@@ -145,8 +145,68 @@ public class KeyExtractor
+                                        double minGrade,
+                                        boolean cropNeighbors)
+     {
+-        Rectangle sliceRect = slice.getRect();
+-        ByteProcessor sliceBuf = roi.getSlicePixels(staffFreeSource, slice, cropNeighbors);
++        return extractAlter(roi, peaks, slice, targetShapes, minGrade, cropNeighbors, 0, 0);
++    }
++
++    /**
++     * In the provided slice, extract the relevant foreground pixels from the NO_STAFF
++     * image and evaluate possible glyph instances.
++     * <p>
++     * With a minWidth larger than the slice, the lookup area is widened to the right, so that a
++     * whole item fits even when key items are tightly packed (the belly of a flat reaching over
++     * the stem of the next one). The stems (peaks) of the following items are then cut out of
++     * the area, and neighbors are discarded only when their alter is good enough.
++     *
++     * @param roi              key roi
++     * @param peaks            relevant peaks
++     * @param slice            the slice to process
++     * @param targetShapes     the set of shapes to try
++     * @param minGrade         minimum acceptable grade
++     * @param cropNeighbors    true for discarding pixels from neighbors
++     * @param minWidth         minimum width of lookup area (0 for slice width)
++     * @param minNeighborGrade minimum grade of a neighbor alter to discard its pixels
++     * @return the Inter created if any
++     */
++    public KeyAlterInter extractAlter (KeyRoi roi,
++                                       List<KeyPeak> peaks,
++                                       KeySlice slice,
++                                       Set<Shape> targetShapes,
++                                       double minGrade,
++                                       boolean cropNeighbors,
++                                       int minWidth,
++                                       double minNeighborGrade)
++    {
++        final Rectangle sliceRect = slice.getRect();
++        final int slotStop = (sliceRect.x + sliceRect.width) - 1;
++
++        if (sliceRect.width < minWidth) {
++            sliceRect.width = minWidth;
++        }
++
++        ByteProcessor sliceBuf = roi.getSlicePixels(
++                staffFreeSource,
++                slice,
++                sliceRect,
++                cropNeighbors,
++                minNeighborGrade);
++
++        if (sliceRect.width > slice.getWidth()) {
++            // Cut out the stems of the following items
++            for (KeyPeak peak : peaks) {
++                if (peak.getCenter() > slotStop) {
++                    for (int x = Math.max(peak.min, slotStop + 1); x <= peak.max; x++) {
++                        final int bx = x - sliceRect.x;
++
++                        if ((bx >= 0) && (bx < sliceBuf.getWidth())) {
++                            for (int by = 0; by < sliceBuf.getHeight(); by++) {
++                                sliceBuf.set(bx, by, 255);
++                            }
++                        }
++                    }
++                }
++            }
++        }
++
+         RunTable runTable = new RunTableFactory(VERTICAL).createTable(sliceBuf);
+         List<Glyph> parts = GlyphFactory.buildGlyphs(runTable, sliceRect.getLocation());
+         purgeParts(parts, (sliceRect.x + sliceRect.width) - 1);
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/key/KeyRoi.java b/app/src/main/java/org/audiveris/omr/sheet/key/KeyRoi.java
+index bcb71cdfa..652c37c03 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/key/KeyRoi.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/key/KeyRoi.java
+@@ -277,7 +277,25 @@ public class KeyRoi
+                                          KeySlice slice,
+                                          boolean cropNeighbors)
+     {
+-        final Rectangle sRect = slice.getRect();
++        return getSlicePixels(source, slice, slice.getRect(), cropNeighbors, 0);
++    }
++
++    /**
++     * Report the pixels buffer for a rectangle around a slice.
++     *
++     * @param source           pixel source (staff free)
++     * @param slice            the current slice
++     * @param sRect            the rectangle to copy (the slice rectangle, or a wider one)
++     * @param cropNeighbors    true for discarding pixels taken by neighboring slices
++     * @param minNeighborGrade minimum grade of a neighbor alter for its pixels to be discarded
++     * @return the buffer of pixels
++     */
++    public ByteProcessor getSlicePixels (ByteProcessor source,
++                                         KeySlice slice,
++                                         Rectangle sRect,
++                                         boolean cropNeighbors,
++                                         double minNeighborGrade)
++    {
+         final BufferedImage sImage = new BufferedImage(
+                 sRect.width,
+                 sRect.height,
+@@ -298,7 +316,7 @@ public class KeyRoi
+                 if (i != null) {
+                     final KeySlice sl = get(i);
+ 
+-                    if (sl.getAlter() != null) {
++                    if ((sl.getAlter() != null) && (sl.getAlter().getGrade() >= minNeighborGrade)) {
+                         final Glyph glyph = sl.getAlter().getGlyph();
+ 
+                         if (glyph.getBounds().intersects(sRect)) {

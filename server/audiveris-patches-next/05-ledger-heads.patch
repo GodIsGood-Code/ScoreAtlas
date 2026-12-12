@@ -1,0 +1,49 @@
+ScoreAtlas fix for Audiveris 5.9.0: Heads on ledger lines: a head may sit 0.2 of a staff space off its ledger (scanned ledgers are often a pixel or two off; 5.9.0 allowed none, so those heads were missed)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/note/NoteHeadsBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/note/NoteHeadsBuilder.java
+index 8da115b4d..f3208f4ec 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/note/NoteHeadsBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/note/NoteHeadsBuilder.java
+@@ -1249,6 +1249,10 @@ public class NoteHeadsBuilder
+                 0.2,
+                 "Extension allowed in y when located in space");
+ 
++        private final Scale.Fraction maxLedgerDy = new Scale.Fraction(
++                0.2,
++                "Extension allowed in y when located on ledger");
++
+         private final Constant.Ratio gradeMargin = new Constant.Ratio(
+                 0.1,
+                 "Grade margin to boost seed-based competitors");
+@@ -1413,6 +1417,8 @@ public class NoteHeadsBuilder
+ 
+         final int maxClosedDy;
+ 
++        final int maxLedgerDy;
++
+         final int maxOpenDy;
+ 
+         final int minBeamWidth;
+@@ -1431,6 +1437,7 @@ public class NoteHeadsBuilder
+ 
+             maxTemplateDx = scale.toPixels(constants.maxTemplateDx);
+             maxClosedDy = Math.max(1, scale.toPixels(constants.maxClosedDy));
++            maxLedgerDy = Math.max(1, scale.toPixels(constants.maxLedgerDy));
+             maxOpenDy = Math.max(1, scale.toPixels(constants.maxOpenDy));
+             minBeamWidth = scale.toPixels(constants.minBeamWidth);
+ 
+@@ -1704,7 +1711,13 @@ public class NoteHeadsBuilder
+ 
+                 return offsets;
+             } else { // OnLine
+-                final int[] offsets = new int[1 + params.maxClosedDy];
++                // A ledger is short and its ordinate less precise than a staff line's:
++                // on scans a head on a ledger can sit a pixel or two off the computed ordinate,
++                // which left stem-less heads (whole notes) under the matching threshold.
++                final int maxDy = (line instanceof LedgerAdapter) //
++                        ? Math.max(params.maxClosedDy, params.maxLedgerDy)
++                        : params.maxClosedDy;
++                final int[] offsets = new int[1 + maxDy];
+ 
+                 // 0, -1, +1, -2, +2, ...
+                 for (int i = 0; i < offsets.length; i++) {

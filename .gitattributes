@@ -1,2 +1,3 @@
 # Audiveris sources use CRLF line endings: keep the patches byte for byte
 server/audiveris-patches/*.patch -text
+server/audiveris-patches-next/*.patch -text

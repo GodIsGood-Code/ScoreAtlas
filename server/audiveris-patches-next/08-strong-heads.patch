@@ -1,0 +1,88 @@
+ScoreAtlas fix for Audiveris 5.9.0: Symbols: the weakly matched heads of a good chord (grade under 0.4), and stems holding only such heads, stay available to other symbols (5.9.0 hid them all, so a clef drawn over a misread head was lost and the music after it read in the wrong clef)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java b/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java
+index 026c02099..f78dd1b6f 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java
+@@ -47,12 +47,15 @@ import org.audiveris.omr.sheet.ui.PixelBoard;
+ import org.audiveris.omr.sheet.ui.ScrollImageView;
+ import org.audiveris.omr.sig.SIGraph;
+ import org.audiveris.omr.sig.inter.AbstractBeamInter;
++import org.audiveris.omr.sig.inter.HeadChordInter;
+ import org.audiveris.omr.sig.inter.HeadInter;
+ import org.audiveris.omr.sig.inter.Inter;
+ import org.audiveris.omr.sig.inter.LyricItemInter;
+ import org.audiveris.omr.sig.inter.SentenceInter;
+ import org.audiveris.omr.sig.inter.StemInter;
+ import org.audiveris.omr.sig.inter.WordInter;
++import org.audiveris.omr.sig.relation.HeadStemRelation;
++import org.audiveris.omr.sig.relation.Relation;
+ import org.audiveris.omr.ui.BoardsPane;
+ import org.audiveris.omr.util.ByteUtil;
+ 
+@@ -239,6 +242,10 @@ public class SymbolsFilter
+         private final Constant.Ratio minStemContextualGrade = new Constant.Ratio(
+                 0.7,
+                 "Minimum contextual grade to hide a stem");
++
++        private final Constant.Ratio minStrongHeadGrade = new Constant.Ratio(
++                0.4,
++                "Minimum intrinsic grade for a head of a good chord to be hidden (0 for no check)");
+     }
+ 
+     //----------------//
+@@ -297,8 +304,30 @@ public class SymbolsFilter
+         {
+             final double ctxGrade = inter.getBestGrade();
+ 
+-            if (inter instanceof StemInter) {
+-                return ctxGrade >= constants.minStemContextualGrade.getValue();
++            if (inter instanceof StemInter stem) {
++                if (ctxGrade < constants.minStemContextualGrade.getValue()) {
++                    return false;
++                }
++
++                // A stem whose heads are all weak may well be part of a symbol (a clef, say)
++                final double minHead = constants.minStrongHeadGrade.getValue();
++
++                if (minHead > 0) {
++                    final SIGraph sig = stem.getSig();
++                    boolean anyHead = false;
++
++                    for (Relation rel : sig.getRelations(stem, HeadStemRelation.class)) {
++                        anyHead = true;
++
++                        if (sig.getOppositeInter(stem, rel).getGrade() >= minHead) {
++                            return true;
++                        }
++                    }
++
++                    return !anyHead;
++                }
++
++                return true;
+             }
+ 
+             if (inter instanceof HeadInter) {
+@@ -374,7 +403,20 @@ public class SymbolsFilter
+                     }
+ 
+                     if (canHide(inter)) {
+-                        strongs.add(inter);
++                        final double minHead = constants.minStrongHeadGrade.getValue();
++
++                        if ((minHead > 0) && (inter instanceof HeadChordInter chord)) {
++                            // Weakly matched heads of a good chord are kept as optional pixels
++                            for (Inter note : chord.getNotes()) {
++                                if (note.getGrade() >= minHead) {
++                                    strongs.add(note);
++                                } else {
++                                    weaks.add(note);
++                                }
++                            }
++                        } else {
++                            strongs.add(inter);
++                        }
+                     } else {
+                         weaks.add(inter);
+                     }

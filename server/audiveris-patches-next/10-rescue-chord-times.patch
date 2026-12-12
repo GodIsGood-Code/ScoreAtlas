@@ -1,0 +1,159 @@
+ScoreAtlas fix for Audiveris 5.9.0: Rhythm: chords the rhythm step could not place in time get a time from their position between their timed neighbors (5.9.0 left them without one and the export dropped them, so whole bars of chords were missing)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/rhythm/MeasureRhythm.java b/app/src/main/java/org/audiveris/omr/sheet/rhythm/MeasureRhythm.java
+index 4b1b65e82..7c13f24e0 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/rhythm/MeasureRhythm.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/rhythm/MeasureRhythm.java
+@@ -21,6 +21,8 @@
+ // </editor-fold>
+ package org.audiveris.omr.sheet.rhythm;
+ 
++import org.audiveris.omr.constant.Constant;
++import org.audiveris.omr.constant.ConstantSet;
+ import org.audiveris.omr.math.Rational;
+ import static org.audiveris.omr.math.Rational.THREE_OVER_TWO;
+ import static org.audiveris.omr.math.Rational.TWO_OVER_THREE;
+@@ -53,6 +55,7 @@ import org.slf4j.LoggerFactory;
+ import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.Collections;
++import java.util.Comparator;
+ import java.util.Iterator;
+ import java.util.LinkedHashSet;
+ import java.util.List;
+@@ -87,6 +90,8 @@ import static java.util.stream.Collectors.toList;
+  */
+ public class MeasureRhythm
+ {
++
++    private static final Constants constants = new Constants();
+     //~ Static fields/initializers -----------------------------------------------------------------
+ 
+     private static final Logger logger = LoggerFactory.getLogger(MeasureRhythm.class);
+@@ -608,7 +613,107 @@ public class MeasureRhythm
+             break;
+         }
+ 
+-        return finalCheck();
++        // Chords the mapping could not place in time would be left out of the export: place them by abscissa
++        final boolean rescued = constants.rescueTimes.isSet() && rescueMissingTimes();
++
++        return finalCheck() && !rescued;
++    }
++
++    //--------------------//
++    // rescueMissingTimes //
++    //--------------------//
++    /**
++     * Give a time offset to every standard chord the slot mapping left without one, so that it
++     * is exported rather than dropped.
++     * <p>
++     * Chords are taken from left to right; each one gets the time interpolated by abscissa between
++     * the nearest timed chords on its left and right (snapped to a 32nd of a whole note), or just
++     * after its left neighbor when nothing is timed on its right, or zero when nothing is timed on
++     * its left. The time is then pushed along the chord's voice and beam group.
++     *
++     * @return true if some chord was rescued
++     */
++    private boolean rescueMissingTimes ()
++    {
++        final List<AbstractChordInter> missing = new ArrayList<>();
++
++        for (AbstractChordInter ch : measure.getStandardChords()) {
++            if (ch.getTimeOffset() == null) {
++                missing.add(ch);
++            }
++        }
++
++        if (missing.isEmpty()) {
++            return false;
++        }
++
++        try {
++            final int interline = measure.getStack().getSystem().getSheet().getScale()
++                    .getInterline();
++            final double sameX = 0.5 * interline;
++            missing.sort(Comparator.comparingInt(c -> c.getHeadLocation().x));
++
++            for (AbstractChordInter ch : missing) {
++                if (ch.getTimeOffset() != null) {
++                    continue; // Already set by a push from an earlier rescue
++                }
++
++                if (ch.getVoice() == null) {
++                    measure.addVoice(new Voice(ch, measure));
++                }
++
++                final int x = ch.getHeadLocation().x;
++                AbstractChordInter left = null;
++                AbstractChordInter right = null;
++
++                for (AbstractChordInter other : measure.getStandardChords()) {
++                    if ((other == ch) || (other.getTimeOffset() == null)) {
++                        continue;
++                    }
++
++                    final int ox = other.getHeadLocation().x;
++
++                    if (ox <= x + sameX) {
++                        if ((left == null) || (ox > left.getHeadLocation().x)) {
++                            left = other;
++                        }
++                    } else if ((right == null) || (ox < right.getHeadLocation().x)) {
++                        right = other;
++                    }
++                }
++
++                Rational time = ZERO;
++
++                if (left != null) {
++                    final int lx = left.getHeadLocation().x;
++                    final Rational lt = left.getTimeOffset();
++
++                    if (Math.abs(x - lx) <= sameX) {
++                        time = lt; // Same slot as its left neighbor
++                    } else if (right != null) {
++                        final double rt = right.getTimeOffset().doubleValue();
++                        final int rx = right.getHeadLocation().x;
++                        final double t = lt.doubleValue()
++                                + ((rt - lt.doubleValue()) * (x - lx)) / Math.max(1, rx - lx);
++                        time = new Rational((int) Math.round(t * 32), 32);
++
++                        if (time.compareTo(lt) < 0) {
++                            time = lt;
++                        }
++                    } else {
++                        final Rational dur = left.getDuration();
++                        time = (dur != null) ? lt.plus(dur) : lt;
++                    }
++                }
++
++                logger.info("{} Rescued time {} for {}", measure, time, ch);
++                ch.setAndPushTime(time);
++            }
++        } catch (Exception ex) {
++            logger.warn("{} Error rescuing chord times {}", measure, ex.toString(), ex);
++        }
++
++        return true;
+     }
+ 
+     //-----------------------//
+@@ -812,6 +917,17 @@ public class MeasureRhythm
+ 
+     //~ Inner Classes ------------------------------------------------------------------------------
+ 
++    //-----------//
++    // Constants //
++    //-----------//
++    private static class Constants
++            extends ConstantSet
++    {
++        private final Constant.Boolean rescueTimes = new Constant.Boolean(
++                true,
++                "Should chords left without time offset be placed by abscissa (so they are exported)?");
++    }
++
+     //------------//
+     // SlotMapper //
+     //------------//

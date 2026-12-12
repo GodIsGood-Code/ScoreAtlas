@@ -1,0 +1,15 @@
+ScoreAtlas fix for Audiveris 5.9.0: Weak heads: their saved pixels are put back where the head is (5.9.0 put them at the page's top-left corner, so a clef or note there could lose its strokes)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java b/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java
+index 4f86e8b39..026c02099 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/symbol/SymbolsFilter.java
+@@ -461,7 +461,7 @@ public class SymbolsFilter
+             // Glyphs
+             final List<Glyph> glyphs = GlyphFactory.buildGlyphs(
+                     runTable,
+-                    new Point(0, 0),
++                    box.getLocation(),
+                     GlyphGroup.SYMBOL);
+ 
+             systemWeaks.addAll(glyphs);
