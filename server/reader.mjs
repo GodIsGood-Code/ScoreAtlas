@@ -42,7 +42,7 @@ export const CONFIG = {
   origins: env("ORIGINS", "https://atlas619.com,https://www.atlas619.com,https://godisgood-code.github.io,capacitor://localhost,http://localhost:8765").split(",").map((s) => s.trim()),
   trustProxy: env("TRUST_PROXY", "1") === "1",
 };
-const VERSION = "9"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
+const VERSION = "10"; // raise when the reader changes: /v1/health shows it, so a deploy can be checked from outside
 
 const jobs = new Map(); // id -> job
 const queue = []; // ids waiting
@@ -154,7 +154,12 @@ function read(j) {
 
 function startAudiveris(j, file) {
   const outDir = path.join(j.dir, "out");
-  const child = spawn(CONFIG.audiveris, ["-batch", "-export", "-output", outDir, file], { cwd: j.dir, stdio: ["ignore", "pipe", "pipe"] });
+  // Audiveris starts a new movement at any line of music that sits to the right of the line above or below: on scans
+  // (crooked pages, strips pasted slightly askew) that split one piece into several "movements", and the app adds only
+  // the first one, so the rest of the piece wasn't followed (4 of 30 public scanned pieces). With the switch off a PDF is
+  // one piece: a PDF of several movements is followed across all of them.
+  const args = ["-batch", "-export", "-constant", "org.audiveris.omr.sheet.ProcessingSwitches.indentations=false", "-output", outDir, file];
+  const child = spawn(CONFIG.audiveris, args, { cwd: j.dir, stdio: ["ignore", "pipe", "pipe"] });
   j.child = child;
   let tail = "", rest = "";
   j.signs = [];
