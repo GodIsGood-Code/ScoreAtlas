@@ -40,6 +40,7 @@ export const FOLLOW_SETTINGS = {
   pause: 1.0, // seconds of silence after which the pianist may restart anywhere
   queryLength: 2.5, // seconds of recent playing that are looked up
   barStartCost: 0, // after a restart, a place away from a bar's start costs this much more in the first look (see search.js)
+  repeatTwins: false, // a repeat's passes are the same written bars: each candidate's twins join the lookup (see withTwins)
   opinionWeight: 0.5, // where the pianist's own takes cover a place, how much they count beside the sheet music (see search.js)
   // The takes can overrule "tracking well" (1.1.2): while the tracker still fits where it is, a far place that a take
   // covers is taken (with the usual votes) when it fits at most `takesOverrule` times the cost here and the take fits it at
@@ -620,6 +621,7 @@ export class Follower {
   // the page the pianist is looking at, or the page next to it.
   choose(candidates, background) {
     if (!candidates.length) return null;
+    if (this.cfg.repeatTwins) candidates = this.withTwins(candidates);
     const best = candidates[0];
     if (best.cost > this.cfg.goodCost || best.cost > this.limits(best.frame).goodRatio * background) return null;
     const limit = Math.max(best.cost * this.cfg.ambiguity, best.cost + this.limits(best.frame).alikeMargin);
@@ -656,6 +658,47 @@ export class Follower {
     // None on or next to the page showing: the pianist jumped without turning the page. The earliest copy is the
     // best guess (moving there still takes lookups agreeing for a while; a page flip corrects it at once)
     return alike.sort((a, b) => cont(a) - cont(b) || a.frame - b.frame)[0];
+  }
+
+  // A repeat plays the same written bars again, so its passes are the same notes: what tells their sound apart is only
+  // what rings in from before (or the quiet before the first bar), which can favor the second pass at the very start
+  // (with the learned piano sound, the "pause" performance's first look took the repeat and the first turn was missed).
+  // Each candidate's repeat twins (same section, same measure, another place in the played order, at the same share of
+  // the bar) join the candidates at its cost, so the usual rules decide: the page showing, just ahead of where the
+  // pianist was, else the earliest.
+  withTwins(candidates) {
+    const L = this.lesson;
+    if (!L.measure || !L.played) return candidates;
+    if (!this.twinSpans) {
+      const spans = new Map(), byMeasure = new Map();
+      for (let i = 0; i < L.length; i++) {
+        if (L.played[i] < 0 || L.measure[i] < 0) continue;
+        const k = L.startOf[i] + ":" + L.played[i], sp = spans.get(k);
+        if (sp) sp[1] = i;
+        else {
+          spans.set(k, [i, i]);
+          const mk = L.startOf[i] + ":" + L.measure[i];
+          if (!byMeasure.has(mk)) byMeasure.set(mk, []);
+          byMeasure.get(mk).push(L.played[i]);
+        }
+      }
+      this.twinSpans = { spans, byMeasure };
+    }
+    const { spans, byMeasure } = this.twinSpans, out = candidates.slice();
+    for (const c of candidates) {
+      const f = c.frame, s0 = L.startOf[f];
+      if (L.played[f] < 0 || L.measure[f] < 0) continue;
+      const plays = byMeasure.get(s0 + ":" + L.measure[f]);
+      if (!plays || plays.length < 2) continue;
+      const [a, b] = spans.get(s0 + ":" + L.played[f]), share = (f - a) / Math.max(1, b - a + 1);
+      for (const p of plays) {
+        if (p === L.played[f]) continue;
+        const [a2, b2] = spans.get(s0 + ":" + p), t = Math.min(b2, a2 + Math.round(share * (b2 - a2 + 1)));
+        if (out.some((o) => Math.abs(o.frame - t) <= this.frames.jump)) continue;
+        out.push({ ...c, frame: t, twin: true });
+      }
+    }
+    return out.sort((x, y) => x.cost - y.cost);
   }
 
   // Among places that fit the last seconds about equally (copies of the same music), the one that fits the longer
