@@ -7,7 +7,7 @@ const FILES = [
   "audio/capture-worklet.js",
   "engine/features.js", "engine/fft.js", "engine/follower.js", "engine/belief.js", "engine/notematch.js", "engine/notebelief.js", "engine/notepace.js", "engine/hearing.js", "engine/layout.js", "engine/barnumbers.js", "engine/learn.js", "engine/hindsight.js", "engine/notes.js", "engine/translate.js", "engine/autocorrect.js", "engine/marker.js",
   "engine/practice.js", "engine/recorder.js", "engine/score.js", "engine/scorelesson.js", "engine/search.js",
-  "engine/synth.js", "engine/xml.js",
+  "engine/synth.js", "engine/xml.js", "engine/lref.js", "engine/lrefmodel.js",
   "vendor/pdfjs/pdf.min.mjs", "vendor/pdfjs/pdf.worker.min.mjs", "vendor/fflate/fflate.js", "vendor/fonts/fonts.css", "vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2", "vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2", "vendor/fonts/fraunces-latin-600-normal.woff2", "vendor/fonts/ibm-plex-mono-latin-500-normal.woff2", "vendor/pdf-lib/pdf-lib.esm.min.js", "vendor/tfjs/tf.min.js", "vendor/basic-pitch/inference.js", "vendor/basic-pitch/toMidi.js", "vendor/basic-pitch/model.json", "vendor/basic-pitch/group1-shard1of1.bin",
   "samples/warm-ups.pdf", "samples/warm-ups.musicxml", "privacy.html", "support.html", "doc.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];

@@ -20,7 +20,7 @@ import { renderJournal } from "./journal.js";
 import { makeBackup, restoreBackup, shareFile, wavFile, markedPdf } from "./share.js";
 import { expectedNotes, checkNotes, noteName } from "./engine/notecheck.js";
 import { readScore, keepParts, keepHand, withPageStarts, shiftPages, parsePageStarts, playOrder, suggestParts, timeline, barNumbers, sameBars, fitMeters } from "./engine/score.js";
-import { scoreSection, SCORE_SETTINGS } from "./engine/scorelesson.js";
+import { scoreSection, SCORE_SETTINGS, soundTag } from "./engine/scorelesson.js";
 import { findMeasures, findMeasuresByCount, systemCounts, systemsOnPage, staffInkInBoxes } from "./engine/layout.js";
 import { solveBarNumbers, barMap, printedToReading, readingToPrinted, repairBars } from "./engine/barnumbers.js";
 import { MeasureMarker } from "./engine/marker.js";
@@ -179,7 +179,7 @@ async function openPdf(data, name) {
     updateLessonInfo();
     updateButtons();
     applyRead(key); // sheet music the reader brought back while this piece was closed
-    relayout(key).then(() => refitMeters(key)).then(() => writtenNotes(key)); // bar boxes found by an older version: find them again
+    relayout(key).then(() => refitMeters(key)).then(() => resound(key)).then(() => writtenNotes(key)); // bar boxes found by an older version: find them again
     loadLesson(`${key}|bookmarks`).then((b) => { if (state.key === key) { bookmarks = (b && b.list) || []; pager?.update(); } }, () => {});
   }
   return true;
@@ -3868,6 +3868,15 @@ async function refitMeters(key) {
     if (!fitMeters(keepParts(readScore(sec.scoreFile), sec.options && sec.options.parts)).fitted) { sec.meters = 1; return; }
     await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: true, readByApp: sec.readByApp });
   } catch { /* stays as it was */ }
+}
+
+// Sheet music made with another reference sound than the app's now (engine/lref.js: the synth's, or another learned
+// sound) is made again, keeping what was learned from the pianist's playing
+async function resound(key) {
+  const sec = scoreSectionOf();
+  if (!sec || !sec.scoreFile || (sec.refSound || "synth") === soundTag(SCORE_SETTINGS) || mode !== "idle" || state.key !== key) return;
+  try { await addScore(sec.scoreFile, sec.name, { ...sec.options, quiet: true, keepLearned: true, readByApp: sec.readByApp }); }
+  catch { /* stays as it was */ }
 }
 
 // Following by notes (1.2) needs the written notes in played order with their frames (section.written): sheet music

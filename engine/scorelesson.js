@@ -8,13 +8,27 @@ import { makeLesson } from "./follower.js";
 import { playOrder, timeline, sameBars, fitMeters } from "./score.js";
 import { synthesize, SYNTH_SETTINGS } from "./synth.js";
 import { writtenNotes } from "./notes.js";
+import { learnedChroma } from "./lref.js";
+import { LEARNED_SOUND } from "./lrefmodel.js";
 
 export const SCORE_SETTINGS = {
   sampleRate: 22050,
   leadBeats: 1, // turn the page this many beats before the new page starts (on top of the follower's own lead)
+  // the reference's note names: "synth" (the app's synthesizer) or "learned" (a real piano's sound, engine/lref.js);
+  // learnedMix blends the two (1 = learned only). Sections carry the sound they were made with (section.refSound).
+  refSound: "synth",
+  learnedMix: 1,
   // optional: pedal ("bar": notes held to the end of their bar), voice (overtone strengths per key; from the calibration tried in 0.8), trust (doubtful
   // bars count less: barTrust; tried, not used: 58.6% → 53.4% on the owner's memo), ring (seconds), withNotes
 };
+
+// The learned sound a section is made with (settings.model for tests, else the app's), or null for the synth's
+const soundOf = (settings) => (settings.refSound === "learned" ? settings.model || LEARNED_SOUND : null);
+// What a section made with these settings sounds like, so the app can tell when a piece needs making again
+export function soundTag(settings = SCORE_SETTINGS) {
+  const m = soundOf(settings);
+  return m ? `learned:${m.id || "?"}:${settings.learnedMix ?? 1}` : "synth";
+}
 
 // How much each measure's notes can be trusted (1 = fully): a bar whose length doesn't add up to what the bars around it
 // hold was probably misread (a missed tuplet, a wrong note value, a lost or extra barline), and its notes with it
@@ -54,6 +68,22 @@ export function scoreSection(score, settings = SCORE_SETTINGS) {
     all[i] += ((seed / 4294967296) - 0.5) * 0.0006;
   }
   for (let i = 0; i < all.length; i += 2048) fx.push(all.subarray(i, i + 2048));
+  // a real piano's note names where the synth sounds (the synth still says when the music sounds and what was just struck)
+  const learned = settings.refSound === "learned" ? soundOf(settings) : null;
+  if (learned) {
+    const ch = learnedChroma(learned, notes, frames.map((f) => f.time - offset)), a = settings.learnedMix ?? 1;
+    frames.forEach((f, i) => {
+      const c = ch.subarray(i * 12, i * 12 + 12);
+      if (!f.sounding || !c.some((x) => x > 0)) return;
+      if (a >= 1) { f.chroma = c; return; }
+      const m = new Float32Array(12);
+      let s = 0;
+      for (let q = 0; q < 12; q++) { m[q] = a * c[q] + (1 - a) * f.chroma[q]; s += m[q] * m[q]; }
+      s = s > 0 ? 1 / Math.sqrt(s) : 0;
+      for (let q = 0; q < 12; q++) m[q] *= s;
+      f.chroma = m;
+    });
+  }
 
   // the written notes' note names at each frame, for following by notes (engine/notes.js; tests only for now: it lost
   // to following by sound on the owner's memo, 54.9% against 58.6%)
@@ -109,5 +139,6 @@ export function scoreSection(score, settings = SCORE_SETTINGS) {
   }
   delete section.source;
   section.sameAs = Int16Array.from(sameBars(score)); // bars with the same notes (see search.js opinions)
+  section.refSound = soundTag(settings); // (section.sound is the per-frame "music sounding" flags)
   return section;
 }
