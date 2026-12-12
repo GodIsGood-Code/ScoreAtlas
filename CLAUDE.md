@@ -1245,4 +1245,13 @@ Henle copy directly, no cleaner copy needed. Not realistic: retraining Audiveris
   5. Keep working memory lean: big logs and outputs go to files; only the summary lines in chat. Write results into the notes
      as they come.
   6. Quality stays the same: test on the big public set and the owner's recordings; ship only what helps on both.
+- **Learned piano sound: license approved (owner's decision, 2026-12-12):** "I approve using the learned piano sound
+  trained on MAESTRO, under its license (CC BY-NC-SA 4.0)." Conditions: credit MAESTRO on the app's open-source page and
+  in Settings → About → open-source licenses (the dataset name, Google, and the paper: Hawthorne et al., 2019); the model
+  file (`engine/lrefmodel.js`) carries the same license, stated at its top; **ScoreAtlas stays free with no ads while the
+  learned sound is in the app: if the owner ever wants to charge for the app or add paid features, remind them first**
+  (the model would then have to be retrained on other recordings or removed). This approves the license only: ship the
+  learned sound only once it passes the usual bar (synthetic suites unchanged, better on the big public set, not worse on
+  the owner's recordings), with the best setting by those tests (pure or a mix, with or without the repeat-twins rule and
+  trackRatio 0.45).
 - The repository is public: never commit the owner's sheet music or recordings.
