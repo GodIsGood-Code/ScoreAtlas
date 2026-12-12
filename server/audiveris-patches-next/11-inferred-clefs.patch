@@ -1,0 +1,178 @@
+From dde64133c9bc18c99e217e216a7b34f2268abf4c Mon Sep 17 00:00:00 2001
+From: lab <lab@localhost>
+Date: Sat, 12 Dec 2026 18:56:52 +0000
+Subject: [PATCH] Clefs inferred where none is recognized at a staff's start
+ (ClefBuilder.inferMissing, off by default): the other staff of a piano pair,
+ else the same staff in the previous system
+
+---
+ .../audiveris/omr/sheet/clef/ClefBuilder.java | 95 +++++++++++++++++++
+ .../omr/sheet/header/HeaderBuilder.java       |  3 +
+ .../audiveris/omr/sig/inter/ClefInter.java    | 24 +++++
+ 3 files changed, 122 insertions(+)
+
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/clef/ClefBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/clef/ClefBuilder.java
+index f09eeaa91..334590eb8 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/clef/ClefBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/clef/ClefBuilder.java
+@@ -663,6 +663,97 @@ public class ClefBuilder
+             return maxClefOffset;
+         }
+ 
++        //-------------------//
++        // inferMissingClefs //
++        //-------------------//
++        /**
++         * For each staff where no clef sign was recognized, infer one when the context tells:
++         * the same staff (same part, same index in part) of the previous system in the page,
++         * else the other staff of a two-staff part (a piano: treble above, bass below).
++         * Without a clef the staff would be read as treble (Audiveris default), which turns a
++         * whole line of bass notes into wrong pitches (a tenth or so off).
++         */
++        public void inferMissingClefs ()
++        {
++            if (!constants.inferMissing.isSet()) {
++                return;
++            }
++
++            for (Staff staff : system.getStaves()) {
++                if (staff.isTablature() || staff.isOneLineStaff() || (staff.getClefStop() != null)) {
++                    continue;
++                }
++
++                final ClefKind kind = inferKind(staff);
++
++                if (kind == null) {
++                    continue;
++                }
++
++                final int il = staff.getSpecificInterline();
++                final int x = staff.getHeaderStart() + il / 2;
++                final int top = staff.getFirstLine().yAt(x);
++                final int bottom = staff.getLastLine().yAt(x);
++                final java.awt.Rectangle box = new java.awt.Rectangle(x, top, il, Math.max(1, bottom - top));
++                final ClefInter clef = ClefInter.createInferred(staff, kind, box, 0.6);
++                system.getSig().addVertex(clef);
++                logger.info("Staff#{} no recognized header clef, inferred {}", staff.getId(), kind);
++            }
++        }
++
++        private ClefKind inferKind (Staff staff)
++        {
++            final org.audiveris.omr.sheet.Part part = staff.getPart();
++
++            if (part == null) {
++                return null;
++            }
++
++            final int idx = staff.getIndexInPart();
++
++            // Other staff of a two-staff part (a piano: treble above, bass below). Checked first: the previous
++            // system's header clef misses changes within that system (a left hand gone up to treble and back)
++            final List<Staff> staves = part.getStaves();
++
++            if (staves.size() == 2) {
++                final Staff other = staves.get(1 - idx);
++                final ClefInter oc = (other.getClefStop() != null) ? other.getCompetingClefs(
++                        other.getClefStop() + 1).stream().findFirst().orElse(null) : null;
++                final ClefKind k = (oc != null) ? oc.getKind() : null;
++
++                if ((idx == 1) && (k == ClefKind.TREBLE)) {
++                    return ClefKind.BASS;
++                }
++
++                if ((idx == 0) && (k == ClefKind.BASS)) {
++                    return ClefKind.TREBLE;
++                }
++            }
++
++            // Same staff in the previous system of the page
++            final List<SystemInfo> systems = system.getPage().getSystems();
++            final int si = systems.indexOf(system);
++
++            if (si > 0) {
++                final SystemInfo prev = systems.get(si - 1);
++
++                for (Staff ps : prev.getStaves()) {
++                    final org.audiveris.omr.sheet.Part pp = ps.getPart();
++
++                    if ((pp != null) && (pp.getId() == part.getId()) && (ps.getIndexInPart() == idx)) {
++                        final ClefInter pc = ps.getHeader().clef;
++                        final ClefKind k = (pc != null) ? pc.getKind() : null;
++
++                        if ((k == ClefKind.TREBLE) || (k == ClefKind.BASS)) {
++                            return k;
++                        }
++                    }
++                }
++            }
++
++            return null;
++        }
++
+         //-------------//
+         // selectClefs //
+         //-------------//
+@@ -728,6 +819,10 @@ public class ClefBuilder
+                 1.0,
+                 "Minimum weight for clef glyph");
+ 
++        private final Constant.Boolean inferMissing = new Constant.Boolean(
++                false,
++                "Infer a clef where none is recognized (previous system, two-staff part)");
++
+         private final Constant.Integer maxEvalRank = new Constant.Integer(
+                 "none",
+                 3,
+diff --git a/app/src/main/java/org/audiveris/omr/sheet/header/HeaderBuilder.java b/app/src/main/java/org/audiveris/omr/sheet/header/HeaderBuilder.java
+index cf1a0a404..81ef519b6 100644
+--- a/app/src/main/java/org/audiveris/omr/sheet/header/HeaderBuilder.java
++++ b/app/src/main/java/org/audiveris/omr/sheet/header/HeaderBuilder.java
+@@ -262,6 +262,9 @@ public class HeaderBuilder
+         int clefOffset = clefColumn.retrieveClefs();
+         setSystemClefStop(clefOffset);
+ 
++        // Staves where no clef sign was recognized: clef inferred from context (inferMissing)
++        clefColumn.inferMissingClefs();
++
+         // Retrieve header key-sigs
+         int keyOffset = keyColumn.retrieveKeys(maxHeaderWidth);
+         setSystemKeyStop(keyOffset);
+diff --git a/app/src/main/java/org/audiveris/omr/sig/inter/ClefInter.java b/app/src/main/java/org/audiveris/omr/sig/inter/ClefInter.java
+index 122cfc60e..9ffefc92b 100644
+--- a/app/src/main/java/org/audiveris/omr/sig/inter/ClefInter.java
++++ b/app/src/main/java/org/audiveris/omr/sig/inter/ClefInter.java
+@@ -342,6 +342,30 @@ public class ClefInter
+         }
+     }
+ 
++    //----------------//
++    // createInferred //
++    //----------------//
++    /**
++     * Create a clef for a staff where no clef sign was recognized, its kind inferred from
++     * the context (same staff in the previous system, other staff of a two-staff part).
++     * It has no glyph: its bounds stand at the staff header start.
++     *
++     * @param staff  the related staff
++     * @param kind   the inferred clef kind (TREBLE or BASS)
++     * @param bounds bounds to assign
++     * @param grade  interpretation quality
++     * @return the created clef
++     */
++    public static ClefInter createInferred (Staff staff,
++                                            ClefKind kind,
++                                            java.awt.Rectangle bounds,
++                                            double grade)
++    {
++        final ClefInter clef = new ClefInter(null, kind.shape, grade, staff, (double) kind.pitch, kind);
++        clef.setBounds(bounds);
++        return clef;
++    }
++
+     //-------------//
+     // createValid //
+     //-------------//
+-- 
+2.43.0
+
