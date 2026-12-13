@@ -554,7 +554,7 @@ export class Follower {
     if (this.holdTurns || this.unsure || this.status !== "following" || this.racing()) { this.streak = 0; return; }
     while (this.turnIndex < turns.length) {
       const t = turns[this.turnIndex];
-      if (this.position >= Math.max(t.frame - this.aheadOf(t), t.earliest || 0)) {
+      if (this.position >= Math.max(t.frame - this.aheadOf(t), t.earliest || 0, this.lateTurn === this.turnIndex ? t.frame : 0)) {
         if (++this.streak >= 2 && this.confirmed()) {
           this.turnIndex++;
           this.streak = 0;
@@ -1141,8 +1141,12 @@ export class Follower {
     this.misfit = 0;
     this.lostAt = null;
     const turns = this.lesson.turns;
-    this.turnIndex = turns.findIndex((t) => t.frame - this.aheadOf(t) > j);
+    this.turnIndex = turns.findIndex((t) => t.frame > j);
     if (this.turnIndex < 0) this.turnIndex = turns.length;
+    // landed in a turn's lead window (its page hasn't begun): that turn waits until the new page itself is reached, so a
+    // jump to the wrong place doesn't turn the page a beat early on its own say-so
+    const tl = turns[this.turnIndex];
+    this.lateTurn = tl && tl.frame - this.aheadOf(tl) <= j ? this.turnIndex : -1;
     this.show(this.pageAt[j], "jump");
   }
 
